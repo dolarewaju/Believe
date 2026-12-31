@@ -48,6 +48,9 @@ def _summary(w):
 def sync(refresh=False):
     """Fetch workouts back to the start of last year (or the cached copy if fetched recently)."""
     cache = load_json(CACHE, {})
+    if not keys().get("HEVY_API_KEY"):
+        # No Hevy Pro key: the cache is written by Claude's scheduled Hevy sync (claude.ai connector).
+        return {**cache, "cached": True, "source": "connector"} if cache.get("fetched") else             {"error": "Not synced yet: Claude's Hevy sync fills this in (or say \"sync my Hevy\" in Claude)", "workouts": []}
     if cache.get("fetched") and not refresh:
         return {**cache, "cached": True}
     if cache.get("fetched") and (datetime.now() - datetime.fromisoformat(cache["fetched"])).total_seconds() < MIN_GAP:

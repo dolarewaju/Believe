@@ -1593,13 +1593,13 @@ async function hevyShow(refresh){const box=document.getElementById('hevyBox');if
   if(refresh)box.style.opacity='.5';
   let h;try{h=await (await fetch('/api/hevy'+(refresh?'?refresh=1':''))).json();}catch(e){box.innerHTML=`<small class="mu">Could not load: ${esc(e.message)}</small>`;return;}
   box.style.opacity='';
-  if(!h.fetched){box.innerHTML=`<small class="mu">${esc(h.error||'Not synced yet.')}</small> <button class="btn sm" id="hevyRef">Sync now</button>`;document.getElementById('hevyRef').onclick=()=>hevyShow(true);return;}
+  if(!h.fetched){box.innerHTML=`<small class="mu">${esc(h.error||'Not synced yet.')}</small>`;return;}
   const st=h.stats||{},tile=(l,v)=>`<div class="stat"><small>${l}</small><b>${v}</b></div>`;
   const d=x=>new Date(x).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
   box.innerHTML=`<div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">${tile('This week',st.week_sessions)}${tile('This month',st.month_sessions)}${tile(ECO.year,st.year_sessions)}</div>
     ${h.workouts&&h.workouts.length?`<div class="list" style="margin-top:8px">${h.workouts.slice(0,5).map(w=>`<div class="row"><div class="grow"><b>${esc(w.title)}</b><small class="mu">${d(w.start)} · ${w.minutes} min · ${w.sets} sets${w.volume_kg?` · ${Number(w.volume_kg).toLocaleString('en-GB')} kg`:''}</small><small class="mu" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc((w.exercises||[]).join(', '))}</small></div></div>`).join('')}</div>`:'<small class="mu" style="display:block;margin-top:8px">No workouts logged yet.</small>'}
-    <div class="bar" style="margin-top:8px;justify-content:space-between"><small class="mu">Synced ${new Date(h.fetched).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${h.error?' · '+esc(h.error):h.note?' · '+esc(h.note):''}</small><button class="btn sm" id="hevyRef">↻ Sync</button></div>`;
-  document.getElementById('hevyRef').onclick=async()=>{await hevyShow(true);await loadEco(true);};}
+    <div class="bar" style="margin-top:8px;justify-content:space-between"><small class="mu">${h.source==='connector'?'Synced via Claude':'Synced'} ${new Date(h.fetched).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${h.error?' · '+esc(h.error):h.note?' · '+esc(h.note):''}</small>${h.source==='connector'?'':'<button class="btn sm" id="hevyRef">↻ Sync</button>'}</div>`;
+  if(document.getElementById('hevyRef'))document.getElementById('hevyRef').onclick=async()=>{await hevyShow(true);await loadEco(true);};}
 
 function ecoOpen(id){const i=ECO.sectors.findIndex(s=>s.id===id);if(i<0||i>=ECO_POS.length)return;const s0=ECO.sectors[i];
   ECO_FOCUS=id;document.getElementById('ecoWrap').classList.add('focus');const p=document.getElementById('ecoPanel');p.style.display='';
