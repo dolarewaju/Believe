@@ -1344,8 +1344,8 @@ function loungeArt(){
     ${[-.6,-.2,.2,.6].map(u=>`<line x1="${L(u,-1)[0]}" y1="${L(u,-1)[1]}" x2="${L(u,1)[0]}" y2="${L(u,1)[1]}" stroke="#c9d0f0" stroke-width="1.2"/>`).join('')}
     <polygon points="${ptsS([cor[3],cor[0],[cor[0][0],cor[0][1]-H],[cor[3][0],cor[3][1]-H]])}" fill="#e9dcc3"/>
     <polygon points="${ptsS([cor[3],cor[0],[cor[0][0],cor[0][1]-6],[cor[3][0],cor[3][1]-6]])}" fill="#d6c3a2"/>
-    <text transform="translate(${(cor[3][0]+cor[0][0])/2} ${(cor[3][1]+cor[0][1])/2-6}) skewY(-26.565)" text-anchor="middle" font-family="Orbitron,Inter,sans-serif" font-weight="700" font-size="8.5" letter-spacing="2" fill="#7b5ea7">LOUNGE</text>
-    <text class="face" transform="translate(${(lf[0][0]+lf[1][0])/2} ${(lf[0][1]+lf[1][1])/2+10}) skewY(26.565)">Lounge</text>`;
+    
+    `;
   // rug under the pool table
   g+=`<polygon points="${ptsS([L(-.12,-.55),L(.45,-.55),L(.45,.6),L(-.12,.6)])}" fill="#cdb4db" opacity=".55"/>`;
   // arcade cabinets against the wall
@@ -1361,15 +1361,20 @@ function loungeArt(){
   {const [x,y]=L(.95,-.62);g+=`<ellipse cx="${x}" cy="${y+1}" rx="8" ry="3" fill="#000" opacity=".15"/><path d="M${x} ${y}V${y-52}" stroke="#495057" stroke-width="3"/><polygon points="${ptsS([[x-4,y-70],[x+12,y-62],[x+12,y-48],[x-4,y-56]])}" fill="#fff" stroke="#adb5bd"/><ellipse cx="${x-9}" cy="${y-46}" rx="8" ry="3" fill="none" stroke="#f77f00" stroke-width="2"/><path d="M${x-16} ${y-46}l3 9M${x-9} ${y-43}v9M${x-2} ${y-46}l-3 9" stroke="#fff" stroke-width="1" opacity=".8"/>`;}
   return g+'</g>';}
 
+const tikiBar=()=>{const x=668,y=446;return `<g transform="translate(${x} ${y})">
+  <ellipse cx="0" cy="6" rx="30" ry="9" fill="#000" opacity=".12"/>
+  <path d="M-22 2V-30M22 2V-30" stroke="#8d6748" stroke-width="3"/>
+  <polygon points="-26,-2 0,-15 26,-2 0,11" fill="#b08968"/><polygon points="-26,-2 0,11 0,19 -26,6" fill="#8d6748"/><polygon points="26,-2 0,11 0,19 26,6" fill="#7a5638"/>
+  ${[[-14,-8,'#ffd166'],[-4,-11,'#ff8fab'],[7,-9,'#06d6a0'],[15,-5,'#ffd166']].map(([dx,dy,c])=>`<path d="M${dx-2.5} ${dy-6}h5l-1 6h-3z" fill="${c}" stroke="#fff" stroke-width=".5"/><path d="M${dx+1} ${dy-6}l2-4" stroke="#e63946" stroke-width=".8"/>`).join('')}
+  <polygon points="-36,-28 0,-48 36,-28 0,-12" fill="#e9c46a"/><path d="M-36 -28l4 6 4-5 4 6 4-5 4 6 4-5 4 6 4-5 4 6 4-5 4 6 4-5 4 6 4-5 4 6 4-5 4 6" fill="none" stroke="#d4a373" stroke-width="2"/>
+  <path d="M-30 -30l30 -16M-18 -24l18 -22M18 -24l-18 -22" stroke="#d4a373" stroke-width="1.2" opacity=".8"/></g>`;};
 function poolArt(){
   const [x,y]=PC;
   return `<g transform="translate(${x} ${y})">
-    <polygon points="-110,0 0,55 0,73 -110,18" fill="#ced4da"/><polygon points="110,0 0,55 0,73 110,18" fill="#adb5bd"/>
-    <polygon class="top" points="0,-55 110,0 0,55 -110,0" fill="#f1f3f5"/>
+    <polygon points="0,-52 104,0 0,52 -104,0" fill="#efe9dc" stroke="#e2d6bd" stroke-width="2"/>
     <polygon points="0,-40 80,0 0,40 -80,0" fill="#0077b6"/><polygon points="0,-36 74,1 0,38 -74,1" fill="#48cae4"/>
     <g class="water" stroke="#caf0f8" stroke-width="1.6" fill="none" opacity=".8" stroke-linecap="round"><path d="M-40 -2q6-3 12 0t12 0"/><path d="M8 12q6-3 12 0t12 0"/><path d="M-10 -20q6-3 12 0t12 0"/></g>
     <path d="M58 -14v-14M64 -11v-14M58 -24l6 3M58 -19l6 3" stroke="#adb5bd" stroke-width="2" stroke-linecap="round"/>
-    <text class="face" transform="translate(-55 41) skewY(26.565)">Pool</text>
     <g transform="translate(-74 -12)"><path d="M0 0V-30" stroke="#6c757d" stroke-width="2"/><path d="M-20 -26q20-14 40 0z" fill="#ff006e"/><path d="M-20 -26q10-4 20 0q10-4 20 0" fill="#ffafcc"/></g></g>`;}
 
 function beachArt(){
@@ -1391,7 +1396,7 @@ function ecoRender(){
     <g class="boat"><path d="M992 470h52l-8 12h-36z" fill="#fff"/><path d="M1016 470v-30l18 26z" fill="#ffd166"/><path d="M1016 470v-24l-14 22z" fill="#f8f9fa"/></g>
     <polygon points="${ptsS(side)}" fill="#d4a373"/><polygon points="${ptsS(side2)}" fill="#bc8a5f"/><polygon points="${ptsS(base)}" fill="#f6dfae"/>
     <polygon points="${ptsS(shore)}" fill="#f9e7c2" opacity=".7"/>
-    ${palm(98,312,.95)}${palm(470,478,.9)}${palm(640,530,.85)}${palm(985,350,.8)}${bush(232,240)}${bush(905,425)}${jetty()}${beachArt()}${WALK_PATHS.map(d=>`<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 11"/>`).join('')}`;
+    ${palm(98,312,.95)}${palm(470,478,.9)}${palm(640,530,.85)}${palm(985,350,.8)}${bush(232,240)}${bush(905,425)}${jetty()}${beachArt()}${tikiBar()}${WALK_PATHS.map(d=>`<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 11"/>`).join('')}`;
   // drawables sorted back to front: rooms, lounge, pool
   const RS=resSplit();
   const items=S.map((s,i)=>({y:ECO_POS[i][1],x:ECO_POS[i][0],s})).concat([{y:LC[1],x:LC[0],lounge:true},{y:PC[1],x:PC[0],pool:true},{y:LOBBY_C[1],x:LOBBY_C[0],lobby:true}]).sort((a,b)=>a.y-b.y||a.x-b.x);
