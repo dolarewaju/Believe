@@ -460,7 +460,7 @@ body.v-listening .talk{border-color:var(--green);box-shadow:0 0 22px rgba(52,211
   </div>
   <div class="eco-wrap" id="ecoWrap">
     <div class="panel island">
-      <svg id="ecoSvg" viewBox="0 0 900 430" role="img" aria-label="Island with one tile per sector and its agent"></svg>
+      <svg id="ecoSvg" viewBox="78 22 744 396" role="img" aria-label="Island with one tile per sector and its agent"></svg>
       <button class="btn sm back" id="ecoBack">← Whole island</button>
       <span class="hint" id="ecoHint">Click a tile to zoom into that sector</span>
     </div>
@@ -1119,7 +1119,7 @@ const ECO_DEMO={year:2027,demo:true,sectors:[
   {id:'tiktok',name:'TikTok Studio',scene:'tiktok',color:'#ffc8dd',state:'planning',mission:'An AI video channel for a second income.',goals:[{text:'Videos posted',kind:'count',current:4,target:50}],plans:['Plan a weekly posting schedule'],notes:''},
   {id:'gym',name:'Gym',scene:'gym',color:'#d0f4de',state:'working',mission:'Training goals for the year.',goals:[{text:'Gym sessions',kind:'count',current:12,target:150}],plans:['Pick weekly gym days'],notes:''}]};
 const ECO_POS=[[385,120],[515,185],[645,250],[255,185],[385,250],[515,315]];
-const ECO_FULL=[0,0,900,430];
+const ECO_FULL=[78,22,744,396];
 const ECO_SAY={jobs:['Zzz… hired!','Zzz…','Dreaming of commission'],savings:['Funds on track','Budget check!','Every pound counts'],invest:['Research time','Checking the watchlist'],amazon:['What should we sell?','Box research…','Costing it up'],tiktok:['Lights, camera…','New video idea!','Hook in 3 seconds'],gym:['One more rep!','Leg day?','Hydrate!']};
 const ECO_SLEEP={invest:['Zzz… wakes in Feb','Zzz…'],amazon:['Zzz…'],tiktok:['Zzz…'],gym:['Zzz… rest day'],savings:['Zzz…']};
 let ECO=null,ECO_FOCUS=null,ECO_VB=ECO_FULL.slice(),ECO_TIMER=null;
@@ -1323,15 +1323,22 @@ function ecoPanel(){
 function ecoOpen(id){const i=ECO.sectors.findIndex(s=>s.id===id);if(i<0||i>=ECO_POS.length)return;
   ECO_FOCUS=id;document.getElementById('ecoWrap').classList.add('focus');const p=document.getElementById('ecoPanel');p.style.display='';
   document.getElementById('ecoHint').textContent='';const m=document.getElementById('msgr');if(m)m.style.opacity='0';
-  ecoPanel();const [x,y]=ECO_POS[i];ecoZoom([x-205,y-120,410,196]);setTimeout(()=>ecoTick(),700);}
+  ecoPanel();ecoFit();const [x,y]=ECO_POS[i];ecoZoom([x-205,y-120,410,196]);setTimeout(()=>ecoTick(),700);}
 function ecoClose(){ECO_FOCUS=null;document.getElementById('ecoWrap').classList.remove('focus');document.getElementById('ecoPanel').style.display='none';
   document.getElementById('ecoHint').textContent='Click a tile to zoom into that sector';const m=document.getElementById('msgr');if(m)m.style.opacity='';ecoZoom(ECO_FULL);}
 document.getElementById('ecoBack').onclick=ecoClose;
+// make the island fill the space down to the bottom of the window
+function ecoFit(){if(!document.getElementById('eco').classList.contains('on'))return;
+  const top=ecoSvg.getBoundingClientRect().top+scrollY,w=ecoSvg.clientWidth||800;
+  const h=Math.max(320,Math.min(innerHeight-top-92,w*.9));ecoSvg.style.height=h+'px';}
+addEventListener('resize',ecoFit);
+document.getElementById('morningSkip').addEventListener('click',()=>setTimeout(ecoFit,0));
+document.querySelector('.nav[data-view="eco"]').addEventListener('click',()=>setTimeout(ecoFit,0));
 addEventListener('keydown',e=>{if(e.key==='Escape'&&ECO_FOCUS&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))ecoClose();});
 
 async function loadEco(keep){
   try{ECO=await api('/api/ecosystem');ECO.demo=false;}catch(e){ECO=JSON.parse(JSON.stringify(ECO_DEMO));}
-  ecoRender();
+  ecoRender();ecoFit();setTimeout(ecoFit,300);
   if(keep&&ECO_FOCUS){ecoPanel();ecoSvg.setAttribute('viewBox',ECO_VB.join(' '));}
   if(!ECO_TIMER&&!reduceMotion())ECO_TIMER=setInterval(ecoTick,4200);
   setTimeout(ecoTick,600);
