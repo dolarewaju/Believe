@@ -374,7 +374,7 @@ body.v-listening .talk{border-color:var(--green);box-shadow:0 0 22px rgba(52,211
 @keyframes ebt{50%{transform:translate(-6px,3px) rotate(-1deg)}}
 .fadein{animation:efi .8s ease-out}
 @keyframes efi{from{opacity:0}to{opacity:1}}
-.lounge{cursor:zoom-in}.lounge:hover .top{filter:brightness(1.05)}
+.lounge,.lobby{cursor:zoom-in}.res{cursor:pointer}.lounge:hover .top{filter:brightness(1.05)}
 #ecoSvg .face{fill:#5c3d1e;font:700 10.5px var(--ui);text-anchor:middle;pointer-events:none}
 #ecoSvg .face.st-t{font-size:9px;letter-spacing:.08em;text-transform:uppercase;fill:#4a2f15}
 @media (max-width:1000px){.eco-wrap.focus{grid-template-columns:minmax(0,1fr)}}
@@ -476,7 +476,7 @@ body.v-listening .talk{border-color:var(--green);box-shadow:0 0 22px rgba(52,211
   </div>
   <div class="eco-wrap" id="ecoWrap">
     <div class="panel island">
-      <svg id="ecoSvg" viewBox="14 10 972 546" role="img" aria-label="Island with one tile per sector and its agent"></svg>
+      <svg id="ecoSvg" viewBox="8 14 1104 616" role="img" aria-label="Island with one tile per sector and its agent"></svg>
       <button class="btn sm back" id="ecoBack">← Whole island</button>
       <span class="hint" id="ecoHint">Click a tile to zoom into that sector</span>
     </div>
@@ -1136,12 +1136,13 @@ const ECO_DEMO={year:2027,demo:true,sectors:[
   {id:'gym',name:'Gym',scene:'gym',color:'#d0f4de',state:'working',mission:'Training goals for the year.',goals:[{text:'Gym sessions',kind:'count',current:12,target:150}],plans:['Pick weekly gym days'],notes:''}]};
 // Island grid: P(a,b) = iso tile centre. Rooms on rows b=0..1, lounge + pool on b=2, beach on b=3.
 const P=(a,b)=>[560+130*(a-b),118+65*(a+b)];
-const ECO_POS=[P(0,0),P(1,0),P(2,0),P(0,1),P(1,1),P(2,1)];
-const LOUNGE_C=[365,280.5],POOL_C=P(2,2);
-const ECO_FULL=[14,10,972,546];
+const ROOM_GRID=[[0,0],[1,0],[2,0],[0,1],[0,2],[1,2]];
+const ECO_POS=ROOM_GRID.map(([a,b])=>P(a,b));
+const LOUNGE_C=[625,280.5],POOL_C=P(2,2);
+const ECO_FULL=[8,14,1104,616];
 const ECO_LABEL={idle:'off duty'};const slabel=st=>ECO_LABEL[st]||st;
 const ecoAway=s=>s.state==='planning'||s.state==='idle';
-let ECO_ANCHOR={},ECO_ACT={},ECO_ROT=0;
+let ECO_ANCHOR={},ECO_ACT={},ECO_ROT=0,ECO_FEET={},ECO_PREV={};
 const ECO_SAY={jobs:['Zzz… hired!','Zzz…','Dreaming of commission'],savings:['Funds on track','Budget check!','Every pound counts'],invest:['Research time','Checking the watchlist'],amazon:['What should we sell?','Box research…','Costing it up'],tiktok:['Lights, camera…','New video idea!','Hook in 3 seconds'],gym:['One more rep!','Leg day?','Hydrate!']};
 const ECO_SLEEP={invest:['Zzz… wakes in Feb','Zzz…'],amazon:['Zzz…'],tiktok:['Zzz…'],gym:['Zzz… rest day'],savings:['Zzz…']};
 let ECO=null,ECO_FOCUS=null,ECO_VB=ECO_FULL.slice(),ECO_TIMER=null;
@@ -1155,11 +1156,11 @@ const ecoAwake=s=>s.state!=='sleeping';
 // ---- flat illustrated parts (local coords, tile centre = 0,0) ----
 const SK='#f4a261',HAIR='#264653',INK='#264653';
 const armsDown=sh=>`<rect x="-12" y="-31" width="4.5" height="15" rx="2.2" fill="${sh}"/><rect x="7.5" y="-31" width="4.5" height="15" rx="2.2" fill="${sh}"/>`;
-function person(x,y,sh,arms){return `<g transform="translate(${x} ${y})">
+function person(x,y,sh,arms,skin=SK,hair=HAIR){return `<g transform="translate(${x} ${y})">
   <ellipse cx="0" cy="1" rx="10" ry="3.5" fill="#000" opacity=".12"/>
   <rect x="-6" y="-14" width="4.5" height="14" rx="2" fill="${INK}"/><rect x="1.5" y="-14" width="4.5" height="14" rx="2" fill="${INK}"/>
   <rect x="-8" y="-33" width="16" height="21" rx="6" fill="${sh}"/>${arms===undefined?armsDown(sh):arms}
-  <circle cx="0" cy="-41" r="8" fill="${SK}"/><path d="M-8 -42q2-10 10-9q7 1 6 8q-6-5-16 1z" fill="${HAIR}"/>
+  <circle cx="0" cy="-41" r="8" fill="${skin}"/><path d="M-8 -42q2-10 10-9q7 1 6 8q-6-5-16 1z" fill="${hair}"/>
   <circle cx="-2.6" cy="-40.5" r="1.1" fill="${INK}"/><circle cx="2.6" cy="-40.5" r="1.1" fill="${INK}"/></g>`;}
 const typing=sh=>`<g class="type"><rect x="3" y="-29" width="15" height="4.5" rx="2.2" fill="${sh}"/></g><g class="type" style="animation-delay:.25s"><rect x="-3" y="-26" width="15" height="4.5" rx="2.2" fill="${sh}"/></g>`;
 const waving=sh=>`<rect x="-12" y="-31" width="4.5" height="15" rx="2.2" fill="${sh}"/><g class="wave"><rect x="7.5" y="-48" width="4.5" height="17" rx="2.2" fill="${sh}"/></g>`;
@@ -1240,7 +1241,7 @@ const ACTS={
   arcade:{n:2,spots:[LW(LC,L(-.7,-.62)),LW(LC,L(-.7,.6))],pose:'arcade',say:['High score!','One more go','Level up!']},
   swim:{n:2,spots:[[PC[0]-30,PC[1]+2],[PC[0]+22,PC[1]-6]],pose:'swim',say:['Water\'s lovely','Cannonball!','Another length']},
   float:{n:1,spots:[[PC[0]+6,PC[1]+16]],pose:'float',say:['Just floating','Living the dream']},
-  beach:{n:3,spots:[[182,330],[290,384],[398,438]],pose:'lie',say:['Sun\'s out','Pure bliss','Five more minutes']}};
+  beach:{n:5,spots:[[182,330],[290,384],[398,438],[600,506],[760,430]],pose:'lie',say:['Sun\'s out','Pure bliss','Five more minutes']}};
 const ACT_ORDER=['pingpong','pool','beach','swim','hoop','arcade','float'];
 function ecoAssign(away){
   const order=ACT_ORDER.slice(ECO_ROT%ACT_ORDER.length).concat(ACT_ORDER.slice(0,ECO_ROT%ACT_ORDER.length));
@@ -1250,24 +1251,81 @@ function ecoAssign(away){
     else for(let i=0;i<a.n&&left.length;i++)out.push({s:left.shift(),act:k,at:a.spots[i],i});}
   return out;}
 function poseAgent(o){
-  const s=o.s,sh=SHIRT[s.scene]||'#2a9d8f',[x,y]=o.at;let g='';
+  const s=o.s,sh=s.sh||SHIRT[s.scene]||'#2a9d8f',[x,y]=o.at,sk=s.skin||SK,hr=s.hair||HAIR,person2=(a,b,c,d)=>person(a,b,c,d,sk,hr);let g='';
   switch(ACTS[o.act].pose){
-    case 'paddle':{const flip=o.i?-1:1;g=person(x,y,sh,`<rect x="-12" y="-31" width="4.5" height="15" rx="2.2" fill="${sh}"/><g class="swing" style="animation-delay:${o.i*.45}s"><rect x="7" y="-30" width="10" height="4.5" rx="2.2" fill="${sh}"/><circle cx="19" cy="-28" r="4.5" fill="#e63946"/><rect x="15" y="-27" width="5" height="2" fill="#6f4518"/></g>`);
+    case 'paddle':{const flip=o.i?-1:1;g=person2(x,y,sh,`<rect x="-12" y="-31" width="4.5" height="15" rx="2.2" fill="${sh}"/><g class="swing" style="animation-delay:${o.i*.45}s"><rect x="7" y="-30" width="10" height="4.5" rx="2.2" fill="${sh}"/><circle cx="19" cy="-28" r="4.5" fill="#e63946"/><rect x="15" y="-27" width="5" height="2" fill="#6f4518"/></g>`);
       if(flip<0)g=`<g transform="translate(${2*x} 0) scale(-1 1)">${g}</g>`;break;}
-    case 'cue':g=person(x,y,sh,`<rect x="-12" y="-31" width="4.5" height="15" rx="2.2" fill="${sh}"/><rect x="6" y="-28" width="11" height="4.5" rx="2.2" fill="${sh}"/>`)+`<g class="cue" style="animation-delay:${o.i*1.1}s"><line x1="${x+o.i*-34+14}" y1="${y-24}" x2="${x+(o.i?-1:1)*-14+(o.i?-30:30)}" y2="${y-14+(o.i?-12:12)}" stroke="#b08968" stroke-width="2.4" stroke-linecap="round"/></g>`;break;
+    case 'cue':g=person2(x,y,sh,`<rect x="-12" y="-31" width="4.5" height="15" rx="2.2" fill="${sh}"/><rect x="6" y="-28" width="11" height="4.5" rx="2.2" fill="${sh}"/>`)+`<g class="cue" style="animation-delay:${o.i*1.1}s"><line x1="${x+o.i*-34+14}" y1="${y-24}" x2="${x+(o.i?-1:1)*-14+(o.i?-30:30)}" y2="${y-14+(o.i?-12:12)}" stroke="#b08968" stroke-width="2.4" stroke-linecap="round"/></g>`;break;
     case 'shoot':{const hx=LW(LC,L(.95,-.62)),rim=[hx[0]-9,hx[1]-46];
-      g=person(x,y,sh,`<g class="lift"><rect x="-12" y="-50" width="4.5" height="18" rx="2" fill="${sh}"/><rect x="7.5" y="-50" width="4.5" height="18" rx="2" fill="${sh}"/></g>`)+
+      g=person2(x,y,sh,`<g class="lift"><rect x="-12" y="-50" width="4.5" height="18" rx="2" fill="${sh}"/><rect x="7.5" y="-50" width="4.5" height="18" rx="2" fill="${sh}"/></g>`)+
         `<circle r="4.5" fill="#f77f00" stroke="#9c4500" stroke-width=".8"><animateMotion dur="1.7s" repeatCount="indefinite" path="M${x} ${y-56} Q ${(x+rim[0])/2} ${Math.min(y,rim[1])-55} ${rim[0]} ${rim[1]+2} L ${rim[0]} ${rim[1]+30}"/></circle>`;break;}
-    case 'arcade':g=person(x,y,sh,typing(sh));break;
-    case 'swim':g=`<g class="bob" style="animation-delay:${o.i*.7}s"><ellipse cx="${x}" cy="${y}" rx="11" ry="4" fill="#fff" opacity=".55"/><circle cx="${x}" cy="${y-7}" r="7" fill="${SK}"/><path d="M${x-7} ${y-8}q2-9 9-8q6 1 5 7q-5-4-14 1z" fill="${HAIR}"/><circle cx="${x-2.4}" cy="${y-6.5}" r="1" fill="${INK}"/><circle cx="${x+2.4}" cy="${y-6.5}" r="1" fill="${INK}"/></g><g class="splash" style="animation-delay:${o.i*.7}s"><path d="M${x-14} ${y-2}q-4-6 2-8M${x+14} ${y-2}q4-6-2-8" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></g>`;break;
-    case 'float':g=`<g class="bob"><ellipse cx="${x}" cy="${y}" rx="16" ry="7" fill="none" stroke="#ff8fab" stroke-width="6"/><rect x="${x-6}" y="${y-18}" width="12" height="15" rx="5" fill="${sh}"/><circle cx="${x}" cy="${y-24}" r="7" fill="${SK}"/><path d="M${x-7} ${y-25}q2-9 9-8q6 1 5 7q-5-4-14 1z" fill="${HAIR}"/><rect x="${x-5}" y="${y-26}" width="10" height="3" rx="1.5" fill="#212529"/></g>`;break;
-    case 'lie':g=`<g transform="translate(${x} ${y}) rotate(26.6)"><rect x="-17" y="-7" width="30" height="9" rx="4" fill="${sh}"/><rect x="11" y="-6" width="12" height="6" rx="3" fill="${INK}"/><circle cx="-21" cy="-4" r="6.5" fill="${SK}"/><path d="M-27 -5q1-8 8-7" stroke="${HAIR}" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="-25" y="-7" width="8" height="2.6" rx="1.3" fill="#212529"/></g>`;break;}
+    case 'arcade':g=person2(x,y,sh,typing(sh));break;
+    case 'swim':g=`<g class="bob" style="animation-delay:${o.i*.7}s"><ellipse cx="${x}" cy="${y}" rx="11" ry="4" fill="#fff" opacity=".55"/><circle cx="${x}" cy="${y-7}" r="7" fill="${sk}"/><path d="M${x-7} ${y-8}q2-9 9-8q6 1 5 7q-5-4-14 1z" fill="${hr}"/><circle cx="${x-2.4}" cy="${y-6.5}" r="1" fill="${INK}"/><circle cx="${x+2.4}" cy="${y-6.5}" r="1" fill="${INK}"/></g><g class="splash" style="animation-delay:${o.i*.7}s"><path d="M${x-14} ${y-2}q-4-6 2-8M${x+14} ${y-2}q4-6-2-8" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></g>`;break;
+    case 'float':g=`<g class="bob"><ellipse cx="${x}" cy="${y}" rx="16" ry="7" fill="none" stroke="#ff8fab" stroke-width="6"/><rect x="${x-6}" y="${y-18}" width="12" height="15" rx="5" fill="${sh}"/><circle cx="${x}" cy="${y-24}" r="7" fill="${sk}"/><path d="M${x-7} ${y-25}q2-9 9-8q6 1 5 7q-5-4-14 1z" fill="${hr}"/><rect x="${x-5}" y="${y-26}" width="10" height="3" rx="1.5" fill="#212529"/></g>`;break;
+    case 'lie':g=`<g transform="translate(${x} ${y}) rotate(26.6)"><rect x="-17" y="-7" width="30" height="9" rx="4" fill="${sh}"/><rect x="11" y="-6" width="12" height="6" rx="3" fill="${INK}"/><circle cx="-21" cy="-4" r="6.5" fill="${sk}"/><path d="M-27 -5q1-8 8-7" stroke="${hr}" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="-25" y="-7" width="8" height="2.6" rx="1.3" fill="#212529"/></g>`;break;}
   return g;}
 const PERCH={paddle:[0,-56],cue:[0,-56],shoot:[0,-66],arcade:[0,-56],swim:[0,-22],float:[0,-40],lie:[0,-20]};
 
+// start offset for an agent that has moved since the last render (it then walks to its new spot)
+function moverStyle(id,to){const fr=ECO_PREV[id];if(!fr||reduceMotion()||(Math.abs(fr[0]-to[0])<2&&Math.abs(fr[1]-to[1])<2))return '';
+  const hub=LW(LOUNGE_C,L(0,.2)),via=(Math.hypot(fr[0]-hub[0],fr[1]-hub[1])+Math.hypot(to[0]-hub[0],to[1]-hub[1]))>1.25*Math.hypot(fr[0]-to[0],fr[1]-to[1])?hub:null;
+  return `data-from="${(fr[0]-to[0]).toFixed(1)},${(fr[1]-to[1]).toFixed(1)}"${via?` data-via="${(via[0]-to[0]).toFixed(1)},${(via[1]-to[1]).toFixed(1)}"`:''} style="transform:translate(${(fr[0]-to[0]).toFixed(1)}px,${(fr[1]-to[1]).toFixed(1)}px)"`;}
+function ecoWalk(){ecoSvg.querySelectorAll('.mover[data-from]').forEach(m=>{const via=m.dataset.via;
+  const go=(xy,ms)=>{m.style.transition=`transform ${ms}ms ease-in-out`;m.style.transform=`translate(${xy}px)`;};
+  m.classList.add('walking');requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(via){const [x,y]=via.split(',');go(`${x}px,${y}`,2200);setTimeout(()=>go('0px,0',2200),2250);setTimeout(()=>m.classList.remove('walking'),4500);}
+    else{go('0px,0',2600);setTimeout(()=>m.classList.remove('walking'),2650);}}));});}
+// ---- reserve agents: waiting in the lobby to be given a sector ----
+const RES_LOOK=[['#6c757d','#f4a261','#264653'],['#3a86ff','#8d5524','#1b1b1b'],['#8338ec','#ffdbac','#6f4518'],['#ff006e','#c68642','#1b1b1b'],['#fb5607','#e0ac69','#3d2c1e'],
+  ['#06d6a0','#8d5524','#1b1b1b'],['#118ab2','#ffdbac','#e9c46a'],['#ef476f','#f4a261','#264653'],['#073b4c','#c68642','#3d2c1e'],['#ffbe0b','#8d5524','#1b1b1b'],
+  ['#9d4edd','#e0ac69','#6f4518'],['#2b9348','#ffdbac','#264653'],['#e76f51','#c68642','#1b1b1b'],['#4361ee','#f4a261','#3d2c1e']];
+const RESERVES=RES_LOOK.map((l,i)=>({id:'r'+(i+1),name:'Reserve agent '+(i+1),reserve:true,state:'idle',sh:l[0],skin:l[1],hair:l[2]}));
+const LOBBY_C=[885,345.5];
+const M=(u,v)=>[-120*u+55*v,60*u+27.5*v];           // lobby local coords (u: back -> front, v: across)
+const SEATS=[];for(const v of [-.42,.36])for(const u of [-.7,-.42,-.14,.14,.42])SEATS.push(M(u,v));
+const LOBBY_SAY=['Waiting for my sector…','Any jobs yet?','Ready when you are','Reading the onboarding docs','Is it my turn?'];
+function resSplit(){ // who is out in the lounge, who is walking, who is seated
+  const n=RESERVES.length,k=4+(ECO_ROT%3),st=(ECO_ROT*3)%n,rot=RESERVES.slice(st).concat(RESERVES.slice(0,st));
+  return {out:rot.slice(0,k),walk:rot.slice(k,k+3),seated:rot.slice(k+3)};}
+function seated(x,y,r,i){const sk=r.skin,hr=r.hair,sh=r.sh,extra=i%3===0?`<rect x="-4" y="-20" width="8" height="10" rx="1.5" fill="#212529"/><rect x="-3" y="-19" width="6" height="7" rx="1" fill="#4cc9f0" class="pulse2"/>`:i%3===1?`<path d="M-8 -18l8 3 8-3v9l-8 3-8-3z" fill="#fefae0" stroke="#b08968" stroke-width=".8"/>`:'';
+  return `<g transform="translate(${x} ${y})"><rect x="-6" y="-11" width="5" height="10" rx="2" fill="${INK}"/><rect x="1" y="-11" width="5" height="10" rx="2" fill="${INK}"/>
+    <rect x="-8" y="-29" width="16" height="19" rx="6" fill="${sh}"/><rect x="-11" y="-27" width="4" height="12" rx="2" fill="${sh}"/><rect x="7" y="-27" width="4" height="12" rx="2" fill="${sh}"/>${extra}
+    <g class="${i%4===2?'bob':''}"><circle cx="0" cy="-37" r="8" fill="${sk}"/><path d="M-8 -38q2-10 10-9q7 1 6 8q-6-5-16 1z" fill="${hr}"/><circle cx="-2.6" cy="-36.5" r="1.1" fill="${INK}"/><circle cx="2.6" cy="-36.5" r="1.1" fill="${INK}"/></g></g>`;}
+function lobbyArt(sitting){
+  const c=LOBBY_C,cor=[M(-1,-1),M(-1,1),M(1,1),M(1,-1)],H=30; // top, right, bottom, left
+  let g=`<g class="lobby" transform="translate(${c[0]} ${c[1]})">
+    <polygon points="${ptsS([cor[3],cor[2],[cor[2][0],cor[2][1]+18],[cor[3][0],cor[3][1]+18]])}" fill="#e9c46a"/>
+    <polygon points="${ptsS([cor[2],cor[1],[cor[1][0],cor[1][1]+18],[cor[2][0],cor[2][1]+18]])}" fill="#d4a373"/>
+    <polygon class="top" points="${ptsS(cor)}" fill="#eef1f6"/>
+    ${[-.5,0,.5].map(u=>`<line x1="${M(u,-1)[0]}" y1="${M(u,-1)[1]}" x2="${M(u,1)[0]}" y2="${M(u,1)[1]}" stroke="#d7dce6" stroke-width="1.2"/>`).join('')}
+    <line x1="${M(-1,0)[0]}" y1="${M(-1,0)[1]}" x2="${M(1,0)[0]}" y2="${M(1,0)[1]}" stroke="#d7dce6" stroke-width="1.2"/>
+    <polygon points="${ptsS([cor[0],cor[1],[cor[1][0],cor[1][1]-H],[cor[0][0],cor[0][1]-H]])}" fill="#e4d3b3"/>
+    <polygon points="${ptsS([cor[0],cor[1],[cor[1][0],cor[1][1]-6],[cor[0][0],cor[0][1]-6]])}" fill="#cfb88f"/>
+    <polygon points="${ptsS([cor[0],cor[3],[cor[3][0],cor[3][1]-24],[cor[0][0],cor[0][1]-24]])}" fill="#bde0fe" opacity=".28"/>
+    <text transform="translate(${(cor[0][0]+cor[1][0])/2-28} ${(cor[0][1]+cor[1][1])/2-26}) skewY(26.565)" text-anchor="middle" font-family="Orbitron,Inter,sans-serif" font-weight="700" font-size="10" letter-spacing="2" fill="#7b5ea7">LOBBY</text>
+    <g transform="translate(${(cor[0][0]+cor[1][0])/2+22} ${(cor[0][1]+cor[1][1])/2-20}) skewY(26.565)"><rect x="-26" y="-14" width="52" height="20" rx="2" fill="#1d3557"/><text y="-6" text-anchor="middle" font-family="Inter,system-ui" font-weight="700" font-size="5.5" fill="#a8dadc">AWAITING DEPLOYMENT</text><text y="2.5" text-anchor="middle" font-family="Inter,system-ui" font-weight="700" font-size="6.5" fill="#fff">${RESERVES.length} RESERVES</text></g>
+    <text class="face" transform="translate(${(cor[2][0]+cor[1][0])/2} ${(cor[2][1]+cor[1][1])/2+10}) skewY(-26.565)">Lobby</text>`;
+  // reception desk + plant at the front
+  {const d=M(.8,-.15);g+=isoBox(d,[-12,6],[8,4],12,'#f8f9fa','#adb5bd','#ced4da')+`<rect x="${d[0]-8}" y="${d[1]-20}" width="7" height="5" rx="1" fill="#212529"/>`;
+   const pl=M(.82,.7);g+=`<rect x="${pl[0]-5}" y="${pl[1]-9}" width="10" height="9" rx="2" fill="#bc6c25"/>${bush(pl[0]-3,pl[1]-13)}`;}
+  // seats back to front, with seated reserves
+  const occ={};sitting.forEach((r,i)=>occ[i]=r);
+  SEATS.map((p,i)=>({p,i})).sort((a,b)=>a.p[1]-b.p[1]).forEach(({p,i})=>{
+    g+=`<rect x="${p[0]-8}" y="${p[1]-24}" width="16" height="16" rx="3" fill="#457b9d"/>`+isoBox([p[0],p[1]-2],[7,3.5],[-7,3.5],5,'#a8dadc','#1d3557','#264653');
+    const r=occ[i];if(r)g+=`<g class="res" data-res="${r.id}" tabindex="0" role="button" aria-label="${r.name}, waiting in the lobby"><g class="mover" ${moverStyle(r.id,[c[0]+p[0],c[1]+p[1]])}>${seated(p[0],p[1]-4,r,i)}</g></g>`;});
+  return g+'</g>';}
+const jetty=()=>`<polygon points="925,370 1000,407 988,413 913,376" fill="#b08968"/><polygon points="913,376 988,413 988,418 913,381" fill="#8d6748"/>${[0,1,2,3].map(k=>`<path d="M${930+k*20} ${380+k*10}v12" stroke="#6f4518" stroke-width="2.5"/>`).join('')}`;
+// reserves strolling between the lobby and the lounge
+// walkways out of the lounge (world coords): to the lobby, the pool deck and the beach
+const WALK_PATHS=['M690 322 L740 332 L806 336','M640 330 L664 374','M600 300 L552 318 L442 373 L392 422'];
+function walkers(list){return list.map((r,i)=>{const rev=(i+ECO_ROT)%2===1,path=WALK_PATHS[i%WALK_PATHS.length],dur=[9,6,14][i%3],beg=-(i*3);
+  return `<g class="res" data-res="${r.id}"><g>${person(0,0,r.sh,armsDown(r.sh),r.skin,r.hair)}
+    <animateMotion dur="${dur}s" begin="${beg}s" repeatCount="indefinite" ${rev?'keyPoints="1;0" keyTimes="0;1" calcMode="linear"':''} path="${path}"/>
+    <animate attributeName="opacity" dur="${dur}s" begin="${beg}s" repeatCount="indefinite" values="0;1;1;1;0" keyTimes="0;.06;.5;.94;1"/></g></g>`;}).join('');}
+
 function loungeArt(){
   const c=LC,cor=[L(-1,-1),L(1,-1),L(1,1),L(-1,1)];
-  const lf=[L(-1,1),L(1,1)],H=28;
+  const lf=[L(-1,1),L(1,1)],H=18;
   let g=`<g class="lounge" data-lounge="1" transform="translate(${c[0]} ${c[1]})">
     <polygon points="${ptsS([cor[3],cor[2],[cor[2][0],cor[2][1]+18],[cor[3][0],cor[3][1]+18]])}" fill="#e9c46a"/>
     <polygon points="${ptsS([cor[2],cor[1],[cor[1][0],cor[1][1]+18],[cor[2][0],cor[2][1]+18]])}" fill="#d4a373"/>
@@ -1275,12 +1333,12 @@ function loungeArt(){
     ${[-.6,-.2,.2,.6].map(u=>`<line x1="${L(u,-1)[0]}" y1="${L(u,-1)[1]}" x2="${L(u,1)[0]}" y2="${L(u,1)[1]}" stroke="#c9d0f0" stroke-width="1.2"/>`).join('')}
     <polygon points="${ptsS([cor[3],cor[0],[cor[0][0],cor[0][1]-H],[cor[3][0],cor[3][1]-H]])}" fill="#e9dcc3"/>
     <polygon points="${ptsS([cor[3],cor[0],[cor[0][0],cor[0][1]-6],[cor[3][0],cor[3][1]-6]])}" fill="#d6c3a2"/>
-    <text transform="translate(${(cor[3][0]+cor[0][0])/2} ${(cor[3][1]+cor[0][1])/2-11}) skewY(-26.565)" text-anchor="middle" font-family="Orbitron,Inter,sans-serif" font-weight="700" font-size="10" letter-spacing="2" fill="#7b5ea7">LOUNGE</text>
+    <text transform="translate(${(cor[3][0]+cor[0][0])/2} ${(cor[3][1]+cor[0][1])/2-6}) skewY(-26.565)" text-anchor="middle" font-family="Orbitron,Inter,sans-serif" font-weight="700" font-size="8.5" letter-spacing="2" fill="#7b5ea7">LOUNGE</text>
     <text class="face" transform="translate(${(lf[0][0]+lf[1][0])/2} ${(lf[0][1]+lf[1][1])/2+10}) skewY(26.565)">Lounge</text>`;
   // rug under the pool table
   g+=`<polygon points="${ptsS([L(-.12,-.55),L(.45,-.55),L(.45,.6),L(-.12,.6)])}" fill="#cdb4db" opacity=".55"/>`;
   // arcade cabinets against the wall
-  for(const v of [-.62,.6]){const [x,y]=L(-.9,v);g+=isoBox([x,y],[4,2],[-6,3],30,'#3a0ca3','#7209b7','#560bad')+`<polygon points="${ptsS([[x+4-3,y+2-23],[x+4+3,y+2+3-23],[x+4+3,y+2+3-13],[x+4-3,y+2-13]])}" fill="#4cc9f0" class="pulse2"/>`;}
+  for(const v of [-.62,.6]){const [x,y]=L(-.9,v);g+=isoBox([x,y],[4,2],[-6,3],26,'#3a0ca3','#7209b7','#560bad')+`<polygon points="${ptsS([[x+4-3,y+2-20],[x+4+3,y+2+3-20],[x+4+3,y+2+3-11],[x+4-3,y+2-11]])}" fill="#4cc9f0" class="pulse2"/>`;}
   // ping-pong table (long side across the lounge)
   {const pc=L(-.38,0);g+=`<path d="M${pc[0]-12} ${pc[1]+2}v10M${pc[0]+12} ${pc[1]-4}v10" stroke="#495057" stroke-width="2"/>`+isoBox(pc,[14,7],[-21,10.5],3,'#2a9d8f','#1d6f66','#155a52')+
     `<line x1="${pc[0]-14}" y1="${pc[1]-10}" x2="${pc[0]+14}" y2="${pc[1]+4}" stroke="#fff" stroke-width="1.5"/><line x1="${pc[0]-14}" y1="${pc[1]-14}" x2="${pc[0]+14}" y2="${pc[1]}" stroke="#f8f9fa" stroke-width="3" opacity=".9"/><path d="M${pc[0]-7} ${pc[1]-1}l14 7M${pc[0]-21+7} ${pc[1]+10.5-6}" stroke="#fff" stroke-width=".8" opacity=".6"/>`;}
@@ -1311,24 +1369,26 @@ const palm=(x,y,k=1)=>`<g transform="translate(${x} ${y}) scale(${k})"><ellipse 
 function ecoRender(){
   if(!ECO)return;
   const S=ECO.sectors.slice(0,ECO_POS.length);
-  ECO_ANCHOR={};ECO_ACT={};
-  const hull=[[560,63],[930,248],[430,498],[60,313]],cx=495,cy=280.5,base=hull.map(([x,y])=>[cx+(x-cx)*1.07,cy+(y-cy)*1.07]);
+  ECO_PREV=ECO_FEET;ECO_FEET={};ECO_ANCHOR={};ECO_ACT={};
+  const hull=[[560,63],[1060,313],[560,563],[60,313]],cx=560,cy=313,base=hull.map(([x,y])=>[cx+(x-cx)*1.07,cy+(y-cy)*1.07]);
   const side=[base[3],base[2],[base[2][0],base[2][1]+22],[base[3][0],base[3][1]+22]],side2=[base[2],base[1],[base[1][0],base[1][1]+22],[base[2][0],base[2][1]+22]];
   // shore: a lighter wet-sand rim along the front edges
-  const shore=[base[3],base[2],base[1],[cx+(930-cx)*1.0,cy+(248-cy)*1.0],[cx+(430-cx)*1.0,cy+(498-cy)*1.0],[cx+(60-cx)*1.0,cy+(313-cy)*1.0]];
+  const shore=[base[3],base[2],base[1],[1060,313],[560,563],[60,313]];
   let g=`<defs><radialGradient id="sea" cx="50%" cy="52%" r="60%"><stop offset="0" stop-color="#5fa8d3" stop-opacity=".6"/><stop offset="1" stop-color="#1b4965" stop-opacity="0"/></radialGradient></defs>
-    <ellipse cx="${cx}" cy="${cy+12}" rx="500" ry="275" fill="url(#sea)"/>
+    <ellipse cx="${cx}" cy="${cy+14}" rx="560" ry="305" fill="url(#sea)"/>
     <g class="water" opacity=".4" fill="none" stroke="#bde0fe" stroke-width="2" stroke-linecap="round"><path d="M40 430q12-6 24 0t24 0"/><path d="M880 120q12-6 24 0t24 0"/><path d="M760 470q12-6 24 0t24 0"/><path d="M90 150q12-6 24 0t24 0"/><path d="M600 520q12-6 24 0t24 0"/></g>
-    <g class="boat"><path d="M842 420h52l-8 12h-36z" fill="#fff"/><path d="M866 420v-30l18 26z" fill="#ffd166"/><path d="M866 420v-24l-14 22z" fill="#f8f9fa"/></g>
+    <g class="boat"><path d="M992 470h52l-8 12h-36z" fill="#fff"/><path d="M1016 470v-30l18 26z" fill="#ffd166"/><path d="M1016 470v-24l-14 22z" fill="#f8f9fa"/></g>
     <polygon points="${ptsS(side)}" fill="#d4a373"/><polygon points="${ptsS(side2)}" fill="#bc8a5f"/><polygon points="${ptsS(base)}" fill="#f6dfae"/>
     <polygon points="${ptsS(shore)}" fill="#f9e7c2" opacity=".7"/>
-    ${palm(98,312,.95)}${palm(468,470,.9)}${palm(905,258,.85)}${bush(232,240)}${bush(860,300)}${beachArt()}`;
+    ${palm(98,312,.95)}${palm(470,478,.9)}${palm(662,520,.85)}${palm(985,350,.8)}${bush(232,240)}${bush(905,425)}${jetty()}${beachArt()}${WALK_PATHS.map(d=>`<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 11"/>`).join('')}`;
   // drawables sorted back to front: rooms, lounge, pool
-  const items=S.map((s,i)=>({y:ECO_POS[i][1],x:ECO_POS[i][0],s})).concat([{y:LC[1],x:LC[0],lounge:true},{y:PC[1],x:PC[0],pool:true}]).sort((a,b)=>a.y-b.y||a.x-b.x);
+  const RS=resSplit();
+  const items=S.map((s,i)=>({y:ECO_POS[i][1],x:ECO_POS[i][0],s})).concat([{y:LC[1],x:LC[0],lounge:true},{y:PC[1],x:PC[0],pool:true},{y:LOBBY_C[1],x:LOBBY_C[0],lobby:true}]).sort((a,b)=>a.y-b.y||a.x-b.x);
   for(const it of items){
     if(it.lounge){g+=loungeArt();continue;}
     if(it.pool){g+=poolArt();continue;}
-    const {s,x,y}=it,col=esc(s.color||'#d0f4de'),i=S.indexOf(s),[a,b]=[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1]][i];
+    if(it.lobby){g+=lobbyArt(RS.seated);continue;}
+    const {s,x,y}=it,col=esc(s.color||'#d0f4de'),i=S.indexOf(s),[a,b]=ROOM_GRID[i];
     const wl=a===0?`<polygon points="-110,0 0,-55 0,-83 -110,-28" fill="#efe3cc"/><polygon points="-110,0 0,-55 0,-61 -110,-6" fill="#dcc8a6"/><polygon points="-80,-24 -50,-39 -50,-57 -80,-42" fill="#bde0fe" opacity=".8"/>`:'';
     const wr=b===0?`<polygon points="0,-55 110,0 110,-28 0,-83" fill="#e4d3b3"/><polygon points="0,-55 110,0 110,-6 0,-61" fill="#cfb88f"/><polygon points="30,-40 62,-24 62,-42 30,-58" fill="#bde0fe" opacity=".8"/>`:'';
     ECO_ANCHOR[s.id]=ecoAway(s)?null:[x,y];
@@ -1339,27 +1399,34 @@ function ecoRender(){
       <text class="face st-t" transform="translate(55 41) skewY(-26.565)">${slabel(s.state)}${s.goals.length?` · ${s.goals.filter(ecoDone).length}/${s.goals.length}`:''}</text>
       ${bush(-82,-2)}${ecoScene(s)}</g>`;}
   // off-duty agents: lounge games, pool, beach
-  const placed=ecoAssign(S.filter(ecoAway)).sort((a,b)=>a.at[1]-b.at[1]);
+  const placed=ecoAssign(S.filter(ecoAway).concat(RS.out)).sort((a,b)=>a.at[1]-b.at[1]);
   for(const o of placed){const pr=PERCH[ACTS[o.act].pose];ECO_ANCHOR[o.s.id]=[o.at[0]+pr[0],o.at[1]+pr[1]+86];ECO_ACT[o.s.id]=o.act;
-    g+=`<g class="tile agent-off fadein" tabindex="0" role="button" aria-label="${esc(o.s.name)} agent, ${o.act==='beach'?'at the beach':o.act==='swim'||o.act==='float'?'in the pool':'in the lounge'}. Open details" data-id="${esc(o.s.id)}">${poseAgent(o)}${o.s.state==='planning'&&o.i===0&&o.act!=='lie'?'':''}</g>`;}
+    const where=o.act==='beach'?'at the beach':o.act==='swim'||o.act==='float'?'in the pool':'in the lounge';
+    ECO_FEET[o.s.id]=o.at;const mv=moverStyle(o.s.id,o.at);
+    g+=o.s.reserve?`<g class="res" data-res="${o.s.id}" tabindex="0" role="button" aria-label="${o.s.name}, ${where}"><g class="mover" ${mv}>${poseAgent(o)}</g></g>`
+      :`<g class="tile agent-off" tabindex="0" role="button" aria-label="${esc(o.s.name)} agent, ${where}. Open details" data-id="${esc(o.s.id)}"><g class="mover" ${mv}>${poseAgent(o)}</g></g>`;}
+  g+=walkers(RS.walk);
+  RS.seated.forEach((r,i)=>{const sp=SEATS[i];ECO_ANCHOR[r.id]=[LOBBY_C[0]+sp[0],LOBBY_C[1]+sp[1]-46+86];ECO_ACT[r.id]='lobby';ECO_FEET[r.id]=[LOBBY_C[0]+sp[0],LOBBY_C[1]+sp[1]];});
   // ping-pong ball only when two are playing
   if(placed.some(o=>o.act==='pingpong')){const pc=LW(LC,L(-.38,0));g+=`<g transform="translate(${pc[0]} ${pc[1]-8})"><circle class="ppball" r="2.3" fill="#fff" stroke="#ced4da" stroke-width=".5"/></g>`;}
   // speech bubbles
-  for(const s of S){const an=ECO_ANCHOR[s.id];if(!an)continue;
+  for(const s of S.concat(RESERVES)){const an=ECO_ANCHOR[s.id];if(!an)continue;
     g+=`<g class="bubble" id="bub-${esc(s.id)}" transform="translate(${an[0]} ${an[1]-86})"><rect x="-50" y="-13" width="100" height="20" rx="10"/><path d="M-5 6L0 13L5 6z" fill="#fff"/><text y="1"></text></g>`;}
   g+=`<g id="msgr" style="transition:transform 2.6s ease-in-out;transform:translate(500px,300px)"><g id="msgrIn" class="walk">
       <ellipse cx="0" cy="1" rx="6" ry="2" fill="#000" opacity=".15"/><rect x="-3.5" y="-9" width="3" height="9" rx="1.5" fill="${INK}"/><rect x=".5" y="-9" width="3" height="9" rx="1.5" fill="${INK}"/>
       <rect x="-5" y="-21" width="10" height="13" rx="4" fill="#22d3ee"/><circle cx="0" cy="-26" r="5.5" fill="${SK}"/><path d="M-5.5 -27q1.5-7 7-6q4.5 1 4 5q-4-3-11 1z" fill="${HAIR}"/>
       <rect x="4" y="-19" width="9" height="6.5" rx="1" fill="#fff" stroke="#adb5bd" stroke-width=".8"/><path d="M4 -19l4.5 3.5L13 -19" fill="none" stroke="#adb5bd" stroke-width=".8"/></g></g>`;
-  ecoSvg.innerHTML=g;
+  ecoSvg.innerHTML=g;ecoWalk();
   ecoSvg.querySelectorAll('.tile').forEach(t=>{t.addEventListener('click',e=>{e.stopPropagation();ecoOpen(t.dataset.id);});
     t.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();ecoOpen(t.dataset.id);}});});
   const lg=ecoSvg.querySelector('.lounge');if(lg)lg.addEventListener('click',()=>ecoOpenLounge());
+  const lb=ecoSvg.querySelector('.lobby');if(lb)lb.addEventListener('click',()=>ecoOpenLobby());
+  ecoSvg.querySelectorAll('.res').forEach(r=>{r.addEventListener('click',e=>{e.stopPropagation();ecoOpenLobby();});r.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();ecoOpenLobby();}});});
   // header
   const awake=S.filter(ecoAwake).length,off=S.filter(ecoAway).length,goals=S.flatMap(s=>s.goals),gd=goals.filter(ecoDone).length;
   document.getElementById('ecoYear').textContent=ECO.year;
   document.getElementById('ecoCount').textContent=awake;
-  document.getElementById('ecoSum').textContent=`${S.filter(s=>s.state==='working').length} working · ${off} in the lounge · ${S.length-awake} asleep · ${gd} of ${goals.length} goals done${ECO.demo?' · sample island (your real goals stay on your laptop)':''}`;
+  document.getElementById('ecoSum').textContent=`${S.filter(s=>s.state==='working').length} working · ${off} off duty · ${S.length-awake} asleep · ${RESERVES.length} reserves (${RS.seated.length} in the lobby) · ${gd} of ${goals.length} goals done${ECO.demo?' · sample island (your real goals stay on your laptop)':''}`;
   document.getElementById('ecoChips').innerHTML=S.map(s=>`<button class="eco-chip" data-id="${esc(s.id)}"><i style="background:${esc(s.color)}"></i>${esc(s.name)} <span class="es-${s.state}" style="font-size:11px">${slabel(s.state)}</span></button>`).join('');
   document.querySelectorAll('#ecoChips .eco-chip').forEach(b=>b.addEventListener('click',()=>ecoOpen(b.dataset.id)));
   dashRender();
@@ -1407,19 +1474,20 @@ function ecoSay(id,text,ms=2600){const b=document.getElementById('bub-'+id);if(!
 function ecoTick(){
   if(!ECO||document.hidden||!document.getElementById('eco').classList.contains('on'))return;
   const S=ECO.sectors.slice(0,ECO_POS.length),m=document.getElementById('msgr');
-  const pool=S.filter(s=>ECO_ANCHOR[s.id]&&(ECO_FOCUS&&ECO_FOCUS!=='__lounge'?s.id===ECO_FOCUS:ECO_FOCUS==='__lounge'?ecoAway(s):true));
+  const pool=S.concat(RESERVES).filter(s=>ECO_ANCHOR[s.id]&&(ECO_FOCUS==='__lobby'?ECO_ACT[s.id]==='lobby':ECO_FOCUS==='__lounge'?(ECO_ACT[s.id]&&ECO_ACT[s.id]!=='lobby'):ECO_FOCUS?s.id===ECO_FOCUS:true));
   if(!pool.length)return;
   const pick=pool[Math.floor(Math.random()*pool.length)],[x,y]=ECO_ANCHOR[pick.id];
-  if(m&&!ECO_FOCUS&&pick.state!=="sleeping"&&!ECO_ACT[pick.id]){const cur=(m.style.transform.match(/translate\(([-\d.]+)px/)||[])[1]||500;
+  if(m&&!ECO_FOCUS&&pick.state!=="sleeping"&&!ECO_ACT[pick.id]&&!pick.reserve){const cur=(m.style.transform.match(/translate\(([-\d.]+)px/)||[])[1]||500;
     const tx=x-58,ty=y+30;document.getElementById('msgrIn').setAttribute('transform',tx<cur?'scale(-1 1)':'');
     m.style.transform=`translate(${tx}px,${ty}px)`;}
   setTimeout(()=>{let lines=pick.state==='sleeping'?(ECO_SLEEP[pick.scene]||ECO_SAY.jobs):(ECO_SAY[pick.scene]||['On it']);
-    if(ECO_ACT[pick.id])lines=ACTS[ECO_ACT[pick.id]].say.concat(pick.state==='planning'?[`Thinking about ${pick.name}…`]:[]);
+    if(ECO_ACT[pick.id]==='lobby')lines=LOBBY_SAY;
+    else if(ECO_ACT[pick.id])lines=ACTS[ECO_ACT[pick.id]].say.concat(pick.state==='planning'?[`Thinking about ${pick.name}…`]:[]);
     ecoSay(pick.id,lines[Math.floor(Math.random()*lines.length)]);},ECO_FOCUS?0:2400);
 }
 // off-duty agents swap activities every so often
 setInterval(()=>{if(!ECO||ECO_FOCUS||document.hidden||reduceMotion()||!document.getElementById('eco').classList.contains('on'))return;
-  if(!ECO.sectors.some(ecoAway))return;ECO_ROT++;ecoRender();},80000);
+  ECO_ROT++;ecoRender();},80000);
 
 function ecoGoalHtml(g,i,ro){
   const dis=ro?'disabled':'',txt=`<input class="gtext" value="${esc(g.text)}" ${dis} aria-label="Goal">`;
@@ -1479,14 +1547,25 @@ function ecoOpen(id){const i=ECO.sectors.findIndex(s=>s.id===id);if(i<0||i>=ECO_
   ECO_FOCUS=id;document.getElementById('ecoWrap').classList.add('focus');const p=document.getElementById('ecoPanel');p.style.display='';
   document.getElementById('ecoHint').textContent='';const m=document.getElementById('msgr');if(m)m.style.opacity='0';
   ecoPanel();ecoFit();const an=ecoAway(s0)&&ECO_ANCHOR[id]?[ECO_ANCHOR[id][0],ECO_ANCHOR[id][1]-40]:ECO_POS[i];ecoZoom([an[0]-205,an[1]-125,410,230]);setTimeout(()=>ecoTick(),700);}
+function ecoOpenLobby(){ECO_FOCUS='__lobby';document.getElementById('ecoWrap').classList.add('focus');const p=document.getElementById('ecoPanel');p.style.display='';
+  document.getElementById('ecoHint').textContent='';const m=document.getElementById('msgr');if(m)m.style.opacity='0';
+  const RS=resSplit(),cnt=a=>a.length;
+  p.innerHTML=`<div class="ph"><h2 class="nm">The Lobby</h2><span class="estate es-idle">${RESERVES.length} reserves</span></div>
+    <p class="mission">Reserve agents waiting to be deployed. When you add a new sector, one of them moves into its room and starts work. Until then they wait here, wander over to the lounge, and come back to take a seat.</p>
+    <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="stat"><small>Seated</small><b>${cnt(RS.seated)}</b></div><div class="stat"><small>Out relaxing</small><b>${cnt(RS.out)}</b></div><div class="stat"><small>Walking</small><b>${cnt(RS.walk)}</b></div></div>
+    <h3>Seats</h3><small class="mu">${SEATS.length} seats, ${SEATS.length-RS.seated.length} free right now.</small>
+    <h3>New sector?</h3><small class="mu">Tell Claude about a new area of your year (for example "add a sector for my driving test") and a reserve gets the job, with its own room on the island.</small>
+    <div class="acts" style="margin-top:14px"><button class="btn sm" id="ecoClose">Close</button></div>`;
+  document.getElementById('ecoClose').onclick=ecoClose;
+  ecoFit();ecoZoom([LOBBY_C[0]-215,LOBBY_C[1]-150,430,241]);setTimeout(()=>ecoTick(),700);}
 function ecoOpenLounge(){ECO_FOCUS='__lounge';document.getElementById('ecoWrap').classList.add('focus');const p=document.getElementById('ecoPanel');p.style.display='';
   document.getElementById('ecoHint').textContent='';const m=document.getElementById('msgr');if(m)m.style.opacity='0';
-  const off=ECO.sectors.filter(ecoAway),where=s=>({pingpong:'playing table tennis',pool:'playing pool',hoop:'shooting hoops',arcade:'on the arcade machines',swim:'swimming',float:'floating in the pool',beach:'relaxing on the beach'}[ECO_ACT[s.id]]||'hanging out');
+  const off=ECO.sectors.filter(ecoAway).concat(RESERVES.filter(r=>ECO_ACT[r.id]&&ECO_ACT[r.id]!=='lobby')),where=s=>({pingpong:'playing table tennis',pool:'playing pool',hoop:'shooting hoops',arcade:'on the arcade machines',swim:'swimming',float:'floating in the pool',beach:'relaxing on the beach'}[ECO_ACT[s.id]]||'hanging out');
   p.innerHTML=`<div class="ph"><h2 class="nm">The Lounge</h2><span class="estate es-idle">${off.length} here</span></div>
     <p class="mission">Agents with nothing to do right now come here to play games, swim and relax. When you set a sector to <b>working</b>, its agent goes back to its room. Sleeping agents stay in bed until their wake date.</p>
-    <h3>Who's here</h3>${off.length?off.map(s=>`<div class="goal" style="cursor:pointer" data-go="${esc(s.id)}"><div class="gt"><label><i style="width:10px;height:10px;border-radius:50%;background:${esc(s.color)};display:inline-block"></i><b>${esc(s.name)}</b></label><small class="mu">${where(s)} · ${slabel(s.state)}</small></div></div>`).join(''):'<small class="mu">Nobody right now: everyone is working or asleep.</small>'}
+    <h3>Who's here</h3>${off.length?off.map(s=>`<div class="goal" style="cursor:pointer" ${s.reserve?'data-lobby="1"':`data-go="${esc(s.id)}"`}><div class="gt"><label><i style="width:10px;height:10px;border-radius:50%;background:${esc(s.color||s.sh)};display:inline-block"></i><b>${esc(s.name)}</b></label><small class="mu">${where(s)} · ${s.reserve?'reserve':slabel(s.state)}</small></div></div>`).join(''):'<small class="mu">Nobody right now: everyone is working or asleep.</small>'}
     <div class="acts" style="margin-top:14px"><button class="btn sm" id="ecoClose">Close</button></div>`;
-  document.getElementById('ecoClose').onclick=ecoClose;p.querySelectorAll('[data-go]').forEach(d=>d.onclick=()=>ecoOpen(d.dataset.go));
+  document.getElementById('ecoClose').onclick=ecoClose;p.querySelectorAll('[data-go]').forEach(d=>d.onclick=()=>ecoOpen(d.dataset.go));p.querySelectorAll('[data-lobby]').forEach(d=>d.onclick=()=>ecoOpenLobby());
   ecoFit();const c=LW(LC,L(0,0));ecoZoom([c[0]-215,c[1]-140,430,241]);setTimeout(()=>ecoTick(),700);}
 function ecoClose(){ECO_FOCUS=null;document.getElementById('ecoWrap').classList.remove('focus');document.getElementById('ecoPanel').style.display='none';
   document.getElementById('ecoHint').textContent='Click a tile to zoom into that sector';setTimeout(ecoFit,0);const m=document.getElementById('msgr');if(m)m.style.opacity='';ecoZoom(ECO_FULL);}
