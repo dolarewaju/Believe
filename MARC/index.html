@@ -1330,7 +1330,7 @@ document.getElementById('ecoBack').onclick=ecoClose;
 // make the island fill the space down to the bottom of the window
 function ecoFit(){if(!document.getElementById('eco').classList.contains('on'))return;
   const top=ecoSvg.getBoundingClientRect().top+scrollY,w=ecoSvg.clientWidth||800;
-  const h=Math.max(320,Math.min(innerHeight-top-92,w*.9));ecoSvg.style.height=h+'px';}
+  const natural=w*ECO_FULL[3]/ECO_FULL[2],h=Math.max(natural,Math.min(innerHeight-top-92,w*.9));ecoSvg.style.height=h+'px';}
 addEventListener('resize',ecoFit);
 document.getElementById('morningSkip').addEventListener('click',()=>setTimeout(ecoFit,0));
 document.querySelector('.nav[data-view="eco"]').addEventListener('click',()=>setTimeout(ecoFit,0));
