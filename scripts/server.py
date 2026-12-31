@@ -293,7 +293,7 @@ def update(data):
 # ------------------------------------------------------------------ ecosystem (island of sector agents)
 
 ECO = ROOT / "private" / "ecosystem.json"
-ECO_STATES = {"sleeping", "planning", "working", "celebrating"}
+ECO_STATES = {"sleeping", "idle", "planning", "working", "celebrating"}
 
 
 def eco_view():
