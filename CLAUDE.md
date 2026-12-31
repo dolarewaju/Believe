@@ -16,7 +16,7 @@ Personal dashboard for running and monitoring AI-assisted workflows. Opens in a 
 ## Day to day
 - Start/serve: desktop icon or `scripts/launch.pyw` → `scripts/server.py` (127.0.0.1:8765 only).
 - Jobs: `scripts/jobs.py` (import/score/tailor), skill `import-job-alerts`, scheduled weekdays 8am.
-- Investments: `scripts/invest.py` (cards, Trading 212 read-only check), skill `research-investments`, scheduled Mondays 9am.
+- Investments: `scripts/invest.py` (cards, Trading 212 read-only check, `invest.py account` = read-only account snapshot, shown on the Island), skill `research-investments`, scheduled Mondays 9am.
 - User guide: `MARC/guide.html`. Keep it in sync when behaviour changes.
 
 ## Layout

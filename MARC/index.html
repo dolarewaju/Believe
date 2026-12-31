@@ -1260,7 +1260,7 @@ function dashRender(){
 document.getElementById('dash').addEventListener('click',e=>{const t=e.target.closest('[data-sector]');if(!t)return;document.querySelector('.nav[data-view="eco"]').click();setTimeout(()=>ecoOpen(t.dataset.sector),50);});
 
 function ecoZoom(to){const from=ECO_VB.slice(),t0=performance.now(),dur=reduceMotion()?0:650;
-  const step=now=>{const k=dur?Math.min(1,(now-t0)/dur):1,e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+  const step=now=>{const k=dur?Math.max(0,Math.min(1,(now-t0)/dur)):1,e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
     ECO_VB=from.map((v,i)=>v+(to[i]-v)*e);ecoSvg.setAttribute('viewBox',ECO_VB.join(' '));if(k<1)requestAnimationFrame(step);};
   requestAnimationFrame(step);}
 
@@ -1288,9 +1288,10 @@ function ecoGoalHtml(g,i,ro){
   const del=ro?'':`<button class="btn sm no" data-del="${i}" title="Remove goal" aria-label="Remove goal">×</button>`;
   if(g.kind==='check')return `<div class="goal" data-kind="check"><div class="gt"><label><input type="checkbox" ${g.done?'checked':''} ${dis}></label>${txt}${del}</div></div>`;
   const cur=g.current||0,tg=g.target||0,pct=tg>0?Math.min(100,cur/tg*100):0,pre=g.kind==='money'?'£':'';
-  return `<div class="goal" data-kind="${g.kind}"><div class="gt">${txt}<b style="white-space:nowrap">${tg>0?`${ecoNum(g,cur)} / ${ecoNum(g,tg)}`:ecoNum(g,cur)}</b>${del}</div>
+  const auto=g.auto?`data-auto="${esc(g.auto)}"`:'';
+  return `<div class="goal" data-kind="${g.kind}" ${auto}><div class="gt">${txt}<b style="white-space:nowrap">${tg>0?`${ecoNum(g,cur)} / ${ecoNum(g,tg)}`:ecoNum(g,cur)}</b>${del}</div>
     <div class="pbar"><i style="width:${pct}%"></i></div>
-    <div class="nums2">${pre}<input type="number" min="0" step="any" class="gcur" value="${cur}" ${dis} aria-label="Current"> of ${pre}<input type="number" min="0" step="any" class="gtar" value="${tg}" ${dis} aria-label="Target">${tg>0?'':'<span>set a target</span>'}</div></div>`;}
+    <div class="nums2">${pre}<input type="number" min="0" step="any" class="gcur" value="${cur}" ${g.auto?'disabled title="Filled in from Trading 212"':dis} aria-label="Current"> of ${pre}<input type="number" min="0" step="any" class="gtar" value="${tg}" ${dis} aria-label="Target">${tg>0?'':'<span>set a target</span>'}</div>${g.auto_note?`<small class="mu" style="display:block;margin-top:6px">↻ ${esc(g.auto_note)}</small>`:''}</div>`;}
 
 function ecoPanel(){
   const p=document.getElementById('ecoPanel'),s=ECO.sectors.find(x=>x.id===ECO_FOCUS);if(!s)return;
@@ -1300,6 +1301,7 @@ function ecoPanel(){
     <p class="mission">${esc(s.mission||'')}</p>${wake&&s.state==='sleeping'?`<p class="mu">⏰ Wakes ${wake}</p>`:''}
     <h3>${ECO.year} goals</h3><div id="ecoGoals">${s.goals.length?s.goals.map((g,i)=>ecoGoalHtml(g,i,ro)).join(''):'<small class="mu">No goals for this sector right now.</small>'}</div>
     ${ro?'':`<div class="nums2" style="display:flex;gap:6px;margin-top:6px"><input id="ngText" placeholder="New goal" style="flex:1;background:rgba(3,11,23,.7);border:1px solid var(--line);border-radius:6px;color:var(--text);padding:6px 8px;font:13px var(--ui)"><select id="ngKind"><option value="check">Tick box</option><option value="money">£ amount</option><option value="count">Number</option></select><button class="btn sm" id="ngAdd">Add</button></div>`}
+    ${s.id==='invest'&&!ro?'<h3>Trading 212 (read-only)</h3><div id="t212Box"><small class="mu">Loading…</small></div>':''}
     <h3>Plans</h3><textarea id="ecoPlans" ${dis} placeholder="One plan per line">${esc((s.plans||[]).join('\n'))}</textarea>
     <h3>Notes</h3><textarea id="ecoNotes" ${dis} placeholder="Anything to remember">${esc(s.notes||'')}</textarea>
     <h3>Agent</h3><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
@@ -1309,8 +1311,9 @@ function ecoPanel(){
     <small class="mu" style="display:block;margin-top:8px">The agent celebrates when every goal is done. Sleeping agents with a wake date wake up on that day.</small>`;
   document.getElementById('ecoClose').onclick=ecoClose;
   if(ro)return;
+  if(s.id==='invest')t212Show(false);
   const collect=()=>[...p.querySelectorAll('#ecoGoals .goal')].map(el=>{const k=el.dataset.kind,text=el.querySelector('.gtext').value.trim()||'Goal';
-    return k==='check'?{text,kind:k,done:el.querySelector('input[type=checkbox]').checked}:{text,kind:k,current:+el.querySelector('.gcur').value||0,target:+el.querySelector('.gtar').value||0};});
+    return k==='check'?{text,kind:k,done:el.querySelector('input[type=checkbox]').checked}:Object.assign({text,kind:k,current:+el.querySelector('.gcur').value||0,target:+el.querySelector('.gtar').value||0},el.dataset.auto?{auto:el.dataset.auto}:{});});
   p.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{s.goals=collect();s.goals.splice(+b.dataset.del,1);ecoPanel();});
   document.getElementById('ngAdd').onclick=()=>{const t=document.getElementById('ngText').value.trim();if(!t)return toast('Type the goal first');
     const k=document.getElementById('ngKind').value;s.goals=collect();s.goals.push(k==='check'?{text:t,kind:k,done:false}:{text:t,kind:k,current:0,target:0});ecoPanel();};
@@ -1319,6 +1322,20 @@ function ecoPanel(){
       notes:document.getElementById('ecoNotes').value,status:document.getElementById('ecoStatus').value,wake:document.getElementById('ecoWake').value||null};
     try{await api('/api/ecosystem/update',body);await loadEco(true);toast(`${s.name} saved`);ecoSay(s.id,'Got it, thanks!');}catch(e){toast('Could not save: '+e.message);}};
 }
+
+// Trading 212 account snapshot (read-only key; figures only, never trades)
+async function t212Show(refresh){const box=document.getElementById('t212Box');if(!box)return;
+  if(refresh)box.style.opacity='.5';
+  let a;try{a=await api('/api/t212'+(refresh?'?refresh=1':''));}catch(e){box.innerHTML=`<small class="mu">Could not load: ${esc(e.message)}</small>`;return;}
+  box.style.opacity='';
+  if(!a.fetched){box.innerHTML=`<small class="mu">${esc(a.error||'Not fetched yet.')}</small> <button class="btn sm" id="t212Ref">Fetch now</button>`;document.getElementById('t212Ref').onclick=()=>t212Show(true);return;}
+  const m=n=>'£'+Number(n||0).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const pl=a.ppl||0,plc=pl>0?'var(--green)':pl<0?'var(--red)':'var(--muted)';
+  const tile=(l,v,st='')=>`<div class="stat"><small>${l}</small><b style="${st}">${v}</b></div>`;
+  box.innerHTML=`<div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr))">${tile('Account value',m(a.total))}${tile('Cash',m(a.free))}${tile('Invested (cost)',m(a.invested))}${tile('Return',(pl>0?'+':'')+m(pl),'color:'+plc)}</div>
+    ${a.holdings&&a.holdings.length?`<div class="list" style="margin-top:8px">${a.holdings.map(h=>`<div class="row"><div class="grow"><b>${esc(h.ticker)}</b><small class="mu">${Number(h.quantity).toLocaleString('en-GB',{maximumFractionDigits:4})} shares · avg ${m(h.avg_price)}</small></div><span style="color:${(h.ppl||0)>=0?'var(--green)':'var(--red)'}">${(h.ppl||0)>=0?'+':''}${m(h.ppl)}</span></div>`).join('')}</div>`:'<small class="mu" style="display:block;margin-top:8px">No holdings yet.</small>'}
+    <div class="bar" style="margin-top:8px;justify-content:space-between"><small class="mu">Updated ${new Date(a.fetched).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${a.error?' · '+esc(a.error):a.note?' · '+esc(a.note):''}</small><button class="btn sm" id="t212Ref">↻ Refresh</button></div>`;
+  document.getElementById('t212Ref').onclick=async()=>{await t212Show(true);await loadEco(true);};}
 
 function ecoOpen(id){const i=ECO.sectors.findIndex(s=>s.id===id);if(i<0||i>=ECO_POS.length)return;
   ECO_FOCUS=id;document.getElementById('ecoWrap').classList.add('focus');const p=document.getElementById('ecoPanel');p.style.display='';
@@ -1345,7 +1362,7 @@ async function loadEco(keep){
   if(!ECO_TIMER&&!reduceMotion())ECO_TIMER=setInterval(ecoTick,4200);
   setTimeout(ecoTick,600);
 }
-loadEco();
+loadEco().then(async()=>{if(ECO&&!ECO.demo){try{await api('/api/t212?refresh=1');await loadEco(true);}catch(e){}}});
 document.querySelector('.nav[data-view="eco"]').addEventListener('click',()=>setTimeout(()=>{if(ECO_FOCUS)ecoClose();},0));
 
 if(location.hash){const b=document.querySelector(`.nav[data-view="${location.hash.slice(1)}"]`);if(b)b.click();}

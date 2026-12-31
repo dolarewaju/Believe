@@ -14,6 +14,7 @@ import hashlib
 import json
 import re
 import sys
+import urllib.error
 import urllib.request
 from datetime import date, datetime
 from pathlib import Path
@@ -129,10 +130,60 @@ def decide(card_id, decision, reason=""):
     raise KeyError(card_id)
 
 
+
+# ------------------------------------------------------------------ Trading 212 account (read-only)
+ACCOUNT = DIR / "t212-account.json"
+T212_BASE = "https://live.trading212.com/api/v0"
+MIN_GAP = 60  # seconds between live fetches (Trading 212 rate limits)
+
+
+def _t212_get(path):
+    k = keys()
+    key, secret = k.get("T212_API_KEY"), k.get("T212_API_SECRET")
+    if not key:
+        raise RuntimeError("No T212_API_KEY in private/keys.env")
+    header = "Basic " + base64.b64encode(f"{key}:{secret}".encode()).decode() if secret else key
+    req = urllib.request.Request(T212_BASE + path, headers={"Authorization": header, "User-Agent": "MARC-personal/0.1"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode())
+
+
+def account(refresh=False):
+    """Read-only snapshot of the Trading 212 account: cash, value, return, holdings.
+    Cached in private/invest/t212-account.json; also keeps the first snapshot of each month."""
+    cache = load_json(ACCOUNT, {})
+    last = cache.get("latest")
+    if last and not refresh:
+        return {**last, "months": cache.get("months", {}), "cached": True}
+    if last and (datetime.now() - datetime.fromisoformat(last["fetched"])).total_seconds() < MIN_GAP:
+        return {**last, "months": cache.get("months", {}), "cached": True, "note": "Fetched less than a minute ago"}
+    try:
+        cash = _t212_get("/equity/account/cash")
+        positions = _t212_get("/equity/portfolio")
+    except urllib.error.HTTPError as e:
+        msg = {401: "Key rejected: check private/keys.env", 403: "Key lacks Account data/Portfolio permission",
+               429: "Trading 212 rate limit: try again in a minute"}.get(e.code, f"Trading 212 error {e.code}")
+        return {**(last or {}), "months": cache.get("months", {}), "error": msg, "cached": bool(last)}
+    except Exception as e:  # network down etc.
+        return {**(last or {}), "months": cache.get("months", {}), "error": f"Could not reach Trading 212 ({type(e).__name__})", "cached": bool(last)}
+    holdings = [{"ticker": p.get("ticker"), "quantity": p.get("quantity"), "avg_price": p.get("averagePrice"),
+                 "price": p.get("currentPrice"), "ppl": p.get("ppl")} for p in positions]
+    snap = {"fetched": datetime.now().isoformat(timespec="seconds"),
+            "total": cash.get("total"), "free": cash.get("free"), "invested": cash.get("invested"),
+            "ppl": cash.get("ppl"), "result": cash.get("result"), "pie_cash": cash.get("pieCash"),
+            "holdings": holdings}
+    months = cache.get("months", {})
+    months.setdefault(date.today().strftime("%Y-%m"), {k: snap[k] for k in ("fetched", "total", "free", "invested", "ppl")})
+    save_json(ACCOUNT, {"latest": snap, "months": months})
+    return {**snap, "months": months, "cached": False}
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "instruments":
         print(refresh_instruments()); print(recheck_all())
+    elif cmd == "account":
+        print(json.dumps(account(refresh=True), indent=2))
     elif cmd == "check":
         for s in sys.argv[2:]:
             print(s, find_instrument(s))

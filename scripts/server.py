@@ -197,6 +197,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(agents_view())
         if path == "/api/ecosystem":
             return self._json(eco_view())
+        if path == "/api/t212":
+            refresh = parse_qs(urlparse(self.path).query).get("refresh", [""])[0] == "1"
+            return self._json(invest.account(refresh=refresh))
         if path == "/api/briefing":
             return self._json({"text": briefing_text()})
         if path == "/api/voice":
@@ -297,6 +300,16 @@ def eco_view():
     """Sectors with their live state. A sector with a future wake date sleeps until that date."""
     eco = jobs.load_json(ECO, {"year": date.today().year, "sectors": []})
     today = date.today().isoformat()
+    t212 = jobs.load_json(invest.ACCOUNT, {})
+    latest, months = t212.get("latest"), t212.get("months", {})
+    year = str(eco.get("year", date.today().year))
+    before = sorted(m for m in months if m < year)
+    base = months[before[-1]] if before else months.get(min((m for m in months if m.startswith(year)), default=""), None)
+    for s in eco["sectors"]:
+        for g in s.get("goals", []):
+            if g.get("auto") == "t212" and latest and base:
+                g["current"] = round(max(0, (latest.get("invested") or 0) - (base.get("invested") or 0)), 2)
+                g["auto_note"] = f"Amount invested since 1 Jan, from Trading 212 ({latest['fetched'][:16].replace('T', ' ')})"
     for s in eco["sectors"]:
         state = s.get("status", "planning")
         wake = s.get("wake")
