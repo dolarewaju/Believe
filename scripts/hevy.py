@@ -50,7 +50,9 @@ def sync(refresh=False):
     cache = load_json(CACHE, {})
     if not keys().get("HEVY_API_KEY"):
         # No Hevy Pro key: the cache is written by Claude's scheduled Hevy sync (claude.ai connector).
-        return {**cache, "cached": True, "source": "connector"} if cache.get("fetched") else             {"error": "Not synced yet: Claude's Hevy sync fills this in (or say \"sync my Hevy\" in Claude)", "workouts": []}
+        if cache.get("fetched"):
+            return {**cache, "cached": True, "source": "connector"}
+        return {"error": "Not synced yet: Claude's Hevy sync fills this in (or say \"sync my Hevy\" in Claude)", "workouts": []}
     if cache.get("fetched") and not refresh:
         return {**cache, "cached": True}
     if cache.get("fetched") and (datetime.now() - datetime.fromisoformat(cache["fetched"])).total_seconds() < MIN_GAP:
@@ -93,7 +95,41 @@ def stats(data, year):
             "year_minutes": sum(w["minutes"] for w in y)}
 
 
+def import_raw(path):
+    """Import workouts fetched by Claude through the Hevy connector (no API key needed).
+    Accepts a JSON file holding a list of Hevy workouts, {"workouts": [...]}, or a list of such pages.
+    Each workout uses Hevy's fields: id, title, start_time, end_time, exercises[].title, exercises[].sets[].{type,weight_kg,reps}."""
+    raw = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    items = []
+    def collect(x):
+        if isinstance(x, list):
+            for y in x:
+                collect(y)
+        elif isinstance(x, dict):
+            if "start_time" in x and "id" in x:
+                items.append(x)
+            elif isinstance(x.get("workouts"), list):
+                collect(x["workouts"])
+    collect(raw)
+    cutoff = date(date.today().year - 1, 1, 1).isoformat()
+    seen, out = set(), []
+    for w in items:
+        try:
+            s = _summary(w)
+        except Exception:
+            continue
+        if s["id"] not in seen and s["start"][:10] >= cutoff:
+            seen.add(s["id"]); out.append(s)
+    out.sort(key=lambda w: w["start"], reverse=True)
+    data = {"fetched": datetime.now().isoformat(timespec="seconds"), "workouts": out, "source": "connector"}
+    save_json(CACHE, data)
+    return {"imported": len(out), **stats(data, date.today().year)}
+
+
 if __name__ == "__main__":
-    if (sys.argv[1:] or [""])[0] == "sync":
+    cmd = (sys.argv[1:] or [""])[0]
+    if cmd == "sync":
         d = sync(refresh=True)
         print(d.get("error") or f"{len(d.get('workouts', []))} workouts cached", json.dumps(stats(d, date.today().year)))
+    elif cmd == "import" and len(sys.argv) > 2:
+        print(json.dumps(import_raw(sys.argv[2])))
