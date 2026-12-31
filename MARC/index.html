@@ -2,7 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#030b17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="M.A.R.C">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>M.A.R.C</title>
 <meta name="description" content="M.A.R.C: Malone Autonomous Response Centre">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23030b17' stroke='%2322d3ee' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%2322d3ee'/%3E%3C/svg%3E">
@@ -402,6 +409,25 @@ body.v-listening .talk{border-color:var(--green);box-shadow:0 0 22px rgba(52,211
   #flow{grid-template-columns:minmax(0,1fr)}
   .bottom{flex-wrap:wrap} .dots{display:none} .talk{order:-1;width:100%}
 }
+@media (max-width:700px){
+  body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+  .shell{padding:calc(8px + env(safe-area-inset-top)) 10px 10px;gap:10px}
+  .brand{padding:2px 2px 0}.brand .mark{width:32px;height:32px}.brand b{font-size:16px}.brand small br{display:none}
+  .top{display:none}
+  .side>nav.panel{position:fixed;left:0;right:0;bottom:0;z-index:50;border-radius:16px 16px 0 0;margin:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom))!important;
+    display:flex;flex-direction:row;gap:2px;overflow-x:auto;scrollbar-width:none;background:rgba(6,18,34,.96);backdrop-filter:blur(10px)}
+  .side>nav.panel::-webkit-scrollbar{display:none}
+  .side>nav .nav{flex-direction:column;gap:3px;min-width:68px;width:auto;padding:7px 6px;font-size:10.5px;text-align:center;justify-content:center;box-shadow:none!important}
+  .side>nav .nav.on{background:rgba(34,211,238,.14);box-shadow:inset 0 -2px 0 var(--cyan)!important}
+  .side>nav .nav svg{width:20px;height:20px}
+  .side>nav .nav[data-view="soon"],.side>nav .navsep,.side>nav .nav .n{display:none}
+  .bottom{padding:8px}.bottom .chip,.bottom .dots,#briefBtn{display:none}.talk{width:100%;padding:10px}
+  .eco-head h1{font-size:13px}.eco-head p{font-size:12px}.eco-chip{font-size:11.5px;padding:4px 9px}
+  .island{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none}.island::-webkit-scrollbar{display:none}
+  #ecoSvg{width:780px!important;max-width:none}
+  .island .hint{position:sticky;left:12px;bottom:8px;display:inline-block;margin:-26px 0 8px}
+  .panel{padding:12px}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
@@ -412,7 +438,7 @@ body.v-listening .talk{border-color:var(--green);box-shadow:0 0 22px rgba(52,211
 <aside class="side">
   <div class="brand">
     <div class="mark"><i></i></div>
-    <div><b>M.A.R.C</b><small>Malone Autonomous<br>Response Centre</small></div>
+    <div><b>M.A.R.C</b><small>Malone Autonomous <br>Response Centre</small></div>
   </div>
   <nav class="panel" style="padding:8px">
     <button class="nav on" data-view="eco"><svg viewBox="0 0 24 24"><path d="M3 17c3-2 6-2 9 0s6 2 9 0"/><path d="M12 14V7M12 7c-2-3-6-3-7 0M12 7c2-3 6-3 7 0"/></svg>Ecosystem<span class="n" id="ecoCount">6</span></button>
@@ -807,7 +833,8 @@ function show(v){document.querySelectorAll('.view').forEach(s=>s.classList.remov
   const real=document.getElementById(v);
   if(real&&v!=='ph'){real.classList.add('on');}else{const [t,x]=PH[v]||PH.soon;document.getElementById('phTitle').textContent=t;document.getElementById('phText').textContent=x;document.getElementById('ph').classList.add('on');}}
 document.querySelectorAll('.nav[data-view]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav').forEach(x=>x.classList.remove('on'));b.classList.add('on');show(b.dataset.view);}));
-if(!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))document.getElementById('onlineBanner').style.display='block';
+setTimeout(()=>READY.then(()=>{if(!LOCAL)document.getElementById('onlineBanner').style.display='block';}),0);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 // ================= JOB HUNTER =================
 const api=async(path,body)=>{const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});const j=await r.json();if(j.error)throw new Error(j.error);return j;};
@@ -1562,7 +1589,7 @@ async function t212Show(refresh){const box=document.getElementById('t212Box');if
 function ecoOpen(id){const i=ECO.sectors.findIndex(s=>s.id===id);if(i<0||i>=ECO_POS.length)return;const s0=ECO.sectors[i];
   ECO_FOCUS=id;document.getElementById('ecoWrap').classList.add('focus');const p=document.getElementById('ecoPanel');p.style.display='';
   document.getElementById('ecoHint').textContent='';const m=document.getElementById('msgr');if(m)m.style.opacity='0';
-  ecoPanel();ecoFit();const an=ecoAway(s0)&&ECO_ANCHOR[id]?[ECO_ANCHOR[id][0],ECO_ANCHOR[id][1]-40]:ECO_POS[i];ecoZoom([an[0]-205,an[1]-125,410,230]);setTimeout(()=>ecoTick(),700);}
+  ecoPanel();ecoFit();if(matchMedia('(max-width:1000px)').matches)setTimeout(()=>document.getElementById('ecoPanel').scrollIntoView({behavior:'smooth',block:'start'}),700);const an=ecoAway(s0)&&ECO_ANCHOR[id]?[ECO_ANCHOR[id][0],ECO_ANCHOR[id][1]-40]:ECO_POS[i];ecoZoom([an[0]-205,an[1]-125,410,230]);setTimeout(()=>ecoTick(),700);}
 function ecoOpenLobby(){ECO_FOCUS='__lobby';document.getElementById('ecoWrap').classList.add('focus');const p=document.getElementById('ecoPanel');p.style.display='';
   document.getElementById('ecoHint').textContent='';const m=document.getElementById('msgr');if(m)m.style.opacity='0';
   const RS=resSplit(),cnt=a=>a.length;
@@ -1589,7 +1616,7 @@ document.getElementById('ecoBack').onclick=ecoClose;
 // make the island fill the space down to the bottom of the window
 function ecoFit(){if(!document.getElementById('eco').classList.contains('on'))return;
   const top=ecoSvg.getBoundingClientRect().top+scrollY,w=ecoSvg.clientWidth||800;
-  const natural=w*ECO_FULL[3]/ECO_FULL[2],h=Math.max(natural,Math.min(innerHeight-top-92,w*.9));ecoSvg.style.height=h+'px';}
+  const natural=w*ECO_FULL[3]/ECO_FULL[2],phone=matchMedia('(max-width:700px)').matches,h=phone?natural:Math.max(natural,Math.min(innerHeight-top-92,w*.9));ecoSvg.style.height=h+'px';}
 addEventListener('resize',ecoFit);
 // refit whenever the island's width changes (opening/closing a sector, sidebar, window)
 if(window.ResizeObserver){let lastW=0;new ResizeObserver(es=>{const w=Math.round(es[0].contentRect.width);if(w!==lastW){lastW=w;ecoFit();}}).observe(document.querySelector('#eco .island'));}
@@ -1600,6 +1627,8 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&ECO_FOCUS&&!/INPUT|TEXTAREA|
 async function loadEco(keep){
   try{ECO=await api('/api/ecosystem');ECO.demo=false;}catch(e){ECO=JSON.parse(JSON.stringify(ECO_DEMO));}
   ecoRender();ecoFit();setTimeout(ecoFit,300);
+  if(!keep){const isl=document.querySelector('#eco .island');setTimeout(()=>{isl.scrollLeft=(isl.scrollWidth-isl.clientWidth)/2;},350);
+    if(matchMedia('(max-width:700px)').matches)document.getElementById('ecoHint').textContent='Swipe to look around · tap an agent';}
   if(keep&&ECO_FOCUS){ecoPanel();ecoSvg.setAttribute('viewBox',ECO_VB.join(' '));}
   if(!ECO_TIMER&&!reduceMotion())ECO_TIMER=setInterval(ecoTick,4200);
   setTimeout(ecoTick,600);

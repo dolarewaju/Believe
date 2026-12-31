@@ -1,6 +1,7 @@
 """M.A.R.C local server. Serves the dashboard and a small JSON API over your private data.
 
-Binds to 127.0.0.1 only, so nothing outside this laptop can reach it.
+Binds to 127.0.0.1 only, so nothing outside this laptop can reach it directly.
+Phone access goes through `tailscale serve` (HTTPS, your own tailnet devices only), which proxies to 127.0.0.1.
   python scripts/server.py            # then open http://127.0.0.1:8765/MARC/
 """
 import json
@@ -165,8 +166,18 @@ def stats():
 
 
 class Handler(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".webmanifest": "application/manifest+json", ".js": "text/javascript"}
+
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(ROOT), **kw)
+
+    def _via_tailscale(self, origin):
+        """Phone access: `tailscale serve` (tailnet-only HTTPS) proxies to 127.0.0.1 and adds
+        Tailscale-User-Login. Accept the page's own https://<laptop>.<tailnet>.ts.net origin only."""
+        if not self.client_address[0].startswith("127.") or not self.headers.get("Tailscale-User-Login"):
+            return False
+        o = urlparse(origin)
+        return o.scheme == "https" and (o.hostname or "").endswith(".ts.net")
 
     def log_message(self, fmt, *args):
         pass
@@ -219,7 +230,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         # Same-origin only: refuse requests a web page on another site could forge.
         origin = self.headers.get("Origin")
-        if origin and origin not in (f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"):
+        if origin and origin not in (f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}") and not self._via_tailscale(origin):
             return self.send_error(403)
         path = urlparse(self.path).path
         try:
