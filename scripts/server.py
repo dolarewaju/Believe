@@ -92,32 +92,35 @@ def start_voice(text, session=None):
 
 
 def briefing_text():
-    """Spoken daily briefing built from local data only (instant, no Claude usage)."""
-    store = jobs.load_json(jobs.STORE, [])
-    st = stats()
-    today = date.today().isoformat()
+    """Spoken daily briefing built from local data only (instant, no Claude usage). Covers the 2027 sectors."""
     hour = __import__("datetime").datetime.now().hour
     greet = "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"
-    queued = sorted([j for j in store if j["status"] == "queued"], key=lambda j: -(j.get("score") or 0))
-    due = [j for j in store if j.get("follow_up") and j["follow_up"] <= today and j["status"] in ("applied", "viewed")]
+    eco = eco_view()
+    sectors = eco.get("sectors", [])
+    parts = [f"{greet}, Malone."]
+    awake = [s for s in sectors if s["state"] != "sleeping"]
+    asleep = [s for s in sectors if s["state"] == "sleeping"]
+    if sectors:
+        parts.append(f"{len(awake)} of your {len(sectors)} agents are awake.")
+    sav = next((s for s in sectors if s["id"] == "savings"), None)
+    tot = next((g for g in (sav or {}).get("goals", []) if g.get("kind") == "money"), None)
+    if tot and tot.get("target"):
+        cur = tot.get("current", 0) or 0
+        parts.append(f"You've saved £{cur:,.0f} of your £{tot['target']:,.0f} target for {eco.get('year')}.")
+    for s in asleep:
+        if s.get("wake"):
+            d = date.fromisoformat(s["wake"])
+            parts.append(f"{s['name']} wakes on {d.day} {d.strftime('%B')}.")
+    planning = [s["name"] for s in sectors if s["state"] == "planning"]
+    if planning:
+        parts.append(" and ".join(planning) + (" is" if len(planning) == 1 else " are") + " in planning.")
+    unset = sum(1 for s in sectors for g in s.get("goals", []) if g.get("kind") != "check" and not g.get("target"))
+    if unset:
+        parts.append(f"{unset} targets still need setting.")
     cards = jobs.load_json(invest.CARDS, [])
     new_cards = sum(1 for c in cards if c["status"] == "new")
-    parts = [f"{greet}, Malone."]
-    parts.append(f"You've applied to {st['applied_total']} roles in total, {st['applied_week']} this week"
-                 + (f" and {st['applied_today']} today." if st["applied_today"] else "."))
-    if st["interviews"] or st["offers"]:
-        parts.append(f"You have {st['interviews']} interviews and {st['offers']} offers on the go.")
-    if queued:
-        top = queued[0]
-        parts.append(f"{len(queued)} new roles are waiting for approval. The top one is {top['title']} at {top['company'].split('(')[0].strip()}, scoring {top.get('score')}.")
-    if st["approved"]:
-        parts.append(f"{st['approved']} approved roles are ready to submit.")
-    if due:
-        parts.append(f"{len(due)} follow-ups are due, starting with {due[0]['company'].split('(')[0].strip()}.")
-    else:
-        parts.append("No follow-ups are due.")
     if new_cards:
-        parts.append(f"You also have {new_cards} research cards to review.")
+        parts.append(f"You have {new_cards} research cards to review.")
     return " ".join(parts)
 
 
@@ -192,6 +195,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(jobs_view())
         if path == "/api/agents":
             return self._json(agents_view())
+        if path == "/api/ecosystem":
+            return self._json(eco_view())
         if path == "/api/briefing":
             return self._json({"text": briefing_text()})
         if path == "/api/voice":
@@ -220,6 +225,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(update(data))
             if path == "/api/voice":
                 return self._json({"task": start_voice(data["text"], data.get("session"))})
+            if path == "/api/ecosystem/update":
+                return self._json(eco_update(data))
             if path == "/api/invest/decide":
                 return self._json(invest.decide(data["id"], data["decision"], data.get("reason", "")))
             if path == "/api/jobs/note":
@@ -278,6 +285,50 @@ def update(data):
         names = [f"{j['title']} at {j['company'].split('(')[0].strip()}" for j in store if j["id"] in ids]
         jobs.log_activity("browser", "Filled and you submitted: " + "; ".join(names), applied=len(names))
     return {"updated": len(ids)}
+
+
+# ------------------------------------------------------------------ ecosystem (island of sector agents)
+
+ECO = ROOT / "private" / "ecosystem.json"
+ECO_STATES = {"sleeping", "planning", "working", "celebrating"}
+
+
+def eco_view():
+    """Sectors with their live state. A sector with a future wake date sleeps until that date."""
+    eco = jobs.load_json(ECO, {"year": date.today().year, "sectors": []})
+    today = date.today().isoformat()
+    for s in eco["sectors"]:
+        state = s.get("status", "planning")
+        wake = s.get("wake")
+        if wake and today < wake:
+            state = "sleeping"
+        elif wake and state == "sleeping":
+            state = "planning"  # wake date has passed: the agent is up
+        goals = s.get("goals", [])
+        done = sum(1 for g in goals if (g.get("kind") == "check" and g.get("done"))
+                   or (g.get("kind") != "check" and g.get("target") and g.get("current", 0) >= g["target"]))
+        if goals and done == len(goals):
+            state = "celebrating"
+        s["state"] = state
+        s["done"] = done
+    return eco
+
+
+def eco_update(data):
+    eco = jobs.load_json(ECO, {"sectors": []})
+    s = next((x for x in eco["sectors"] if x["id"] == data["id"]), None)
+    if not s:
+        raise KeyError(data["id"])
+    if "status" in data:
+        if data["status"] not in ECO_STATES:
+            raise ValueError(f"Unknown state {data['status']}")
+        s["status"] = data["status"]
+    for field in ("goals", "plans", "notes", "mission", "wake"):
+        if field in data:
+            s[field] = data[field]
+    jobs.save_json(ECO, eco)
+    jobs.log_activity("ecosystem", f"Updated {s['name']}")
+    return {"ok": True}
 
 
 # ------------------------------------------------------------------ agents overview

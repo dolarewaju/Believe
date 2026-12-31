@@ -36,7 +36,7 @@ code,kbd{background:rgba(34,211,238,.1);border:1px solid var(--line);border-radi
 <header><h1>M.A.R.C GUIDE<small>Running your command centre day to day</small></h1><a class="back" href="./">← Back to M.A.R.C</a></header>
 
 <nav class="toc">
-<a href="#open">1. Opening M.A.R.C</a><a href="#daily">2. Your daily routine</a><a href="#weekly">3. Your weekly routine</a>
+<a href="#open">1. Opening M.A.R.C</a><a href="#island">The Island (your 2027 sectors)</a><a href="#daily">2. Your daily routine</a><a href="#weekly">3. Your weekly routine</a>
 <a href="#ask">4. Things you can ask Claude</a><a href="#auto">5. What runs by itself</a><a href="#skills">6. Adding skills later</a>
 <a href="#safe">7. Keeping your data safe</a><a href="#fix">8. If something goes wrong</a><a href="#map">9. Where everything lives</a>
 </nav>
@@ -50,7 +50,27 @@ code,kbd{background:rgba(34,211,238,.1);border:1px solid var(--line);border-radi
 <p class="note">The online copy on GitHub Pages only shows the layout. Your jobs, CVs, tracker and research stay on your laptop and only appear when you open M.A.R.C from the icon.</p>
 </section>
 
+<section id="island"><h2>The Island: your 2027 sectors</h2>
+<p>M.A.R.C now opens on <b>Ecosystem</b>: an island with one tile per part of your year (Job Search, Savings &amp; Budget, Investments, Amazon, TikTok Studio, Gym). Each tile has its own little agent, and what it's doing shows the sector's state:</p>
+<table>
+<tr><th>State</th><th>What you see</th></tr>
+<tr><td>Sleeping</td><td>The agent is in bed with Z's floating up. Used for sectors that aren't active (Job Search while you're employed, Investments until February).</td></tr>
+<tr><td>Planning</td><td>The agent is up and has a thought bubble. Good for things you're still preparing (Amazon, TikTok).</td></tr>
+<tr><td>Working</td><td>The agent is busy: typing at the desk, lifting at the gym.</td></tr>
+<tr><td>Celebrating</td><td>Arms up, trophy and confetti. Happens by itself when every goal in that sector is done.</td></tr>
+</table>
+<ul>
+<li><b>Click a tile</b> (or its chip at the top) to zoom in. The panel on the right shows the mission, goals with progress bars, plans and notes. Change anything and click <b>Save changes</b>. <b>Whole island</b> or <kbd>Esc</kbd> zooms back out.</li>
+<li>Goals come in three kinds: a tick box, a £ amount (current of target) and a number (sessions, videos, followers). Fill in your targets the first time you open each sector.</li>
+<li>Under <b>Agent</b>, change the state or set a <b>wake on</b> date. A sleeping agent with a wake date wakes up (to planning) on that day. Investments is set to wake on 1 February 2027.</li>
+<li>A small messenger agent walks between tiles, and agents sometimes say something in a speech bubble. That's just for fun.</li>
+<li>To wake the Job Search agent, turn the weekday job-alert import back on (Claude sidebar → Scheduled → <i>marc-daily-job-alerts</i>) and set its state to working.</li>
+</ul>
+<p class="note">Your goals are saved in <code>private\ecosystem.json</code> on your laptop. The online copy shows a sample island with made-up numbers.</p>
+</section>
+
 <section id="daily"><h2>2. Your daily routine (weekdays)</h2>
+<p class="note">The job search is finished (hired, November 2026), and the 8am alert import is paused. This routine applies if you start looking again.</p>
 <table>
 <tr><th>When</th><th>What to do</th><th>Where</th></tr>
 <tr><td>8am (automatic)</td><td>Claude reads your job-alert emails and adds new roles, each with a score, a tailored CV and a cover note.</td><td>Job Hunter</td></tr>
@@ -69,11 +89,11 @@ code,kbd{background:rgba(34,211,238,.1);border:1px solid var(--line);border-radi
 <ul>
 <li><b>Click the mic</b> (or <b>TALK TO M.A.R.C</b>), or <b>hold the Space bar</b>, and speak. Release or click again to send. Works in Chrome and Edge.</li>
 <li>M.A.R.C passes your words to Claude Code running in the background, then speaks the answer and updates the screen. There's also a box to type commands.</li>
-<li>Try: "How's my job search going?", "Approve the top three roles", "Import my job alerts", "Research Tesla", or click <b>Executive Briefing</b>.</li>
+<li>Try: "Briefing", "Research Tesla", "How are my savings doing?", or click <b>Executive Briefing</b>.</li>
 <li>By voice, M.A.R.C can read your data, change job statuses, decide research cards, read alert emails and research. It can't submit applications, place trades, send emails, edit files or use GitHub.</li>
 <li>Your spoken audio goes to Google for transcription in Chrome. Each request uses your Claude Pro allowance. <b>New</b> starts a fresh conversation.</li>
 <li><b>"Hey MARC"</b> (switch under the mic, off by default): say "Hey MARC, …" without clicking. While it's on, Chrome sends what the mic hears to Google, and it only listens while the M.A.R.C tab is open and visible.</li>
-<li><b>Morning briefing:</b> the first time you open M.A.R.C each day, click <b>Hear today's briefing</b>. You can also say "briefing" or click <b>Executive Briefing</b>. It's built on your laptop: instant and free of Claude usage.</li>
+<li><b>Briefing:</b> say "briefing" or click <b>Executive Briefing</b> to hear a round-up of your 2027 sectors (agents awake, savings against target, wake dates, targets still to set, research cards). It's built on your laptop: instant and free of Claude usage. The greeting at the top of the page just says hello; click × to hide it for the day.</li>
 <li><b>"Open the next application":</b> shows your top approved role with buttons to open it, download the CV, copy the note and mark it applied. To have the form filled in, say "start applying" in a Claude session. You still click Submit.</li>
 <li>After an update, double-click <b>Restart M.A.R.C</b> on your desktop.</li>
 </ul></section>
@@ -161,7 +181,7 @@ code,kbd{background:rgba(34,211,238,.1);border:1px solid var(--line);border-radi
 <tr><td><code>scripts\</code></td><td>Job pipeline, CV builder, research tools, server, launcher</td><td>Yes</td></tr>
 <tr><td><code>.claude\skills\</code></td><td>Installed skills</td><td>Yes</td></tr>
 <tr><td><code>data\skills.json</code></td><td>Skills register</td><td>Yes</td></tr>
-<tr><td><code>private\</code></td><td>CV, profile, jobs, tracker, research, keys</td><td><b>Never</b></td></tr>
+<tr><td><code>private\</code></td><td>CV, profile, jobs, tracker, research, island goals, keys</td><td><b>Never</b></td></tr>
 </table>
 </section>
 </div></body></html>
