@@ -1325,13 +1325,15 @@ function ecoOpen(id){const i=ECO.sectors.findIndex(s=>s.id===id);if(i<0||i>=ECO_
   document.getElementById('ecoHint').textContent='';const m=document.getElementById('msgr');if(m)m.style.opacity='0';
   ecoPanel();ecoFit();const [x,y]=ECO_POS[i];ecoZoom([x-205,y-120,410,196]);setTimeout(()=>ecoTick(),700);}
 function ecoClose(){ECO_FOCUS=null;document.getElementById('ecoWrap').classList.remove('focus');document.getElementById('ecoPanel').style.display='none';
-  document.getElementById('ecoHint').textContent='Click a tile to zoom into that sector';const m=document.getElementById('msgr');if(m)m.style.opacity='';ecoZoom(ECO_FULL);}
+  document.getElementById('ecoHint').textContent='Click a tile to zoom into that sector';setTimeout(ecoFit,0);const m=document.getElementById('msgr');if(m)m.style.opacity='';ecoZoom(ECO_FULL);}
 document.getElementById('ecoBack').onclick=ecoClose;
 // make the island fill the space down to the bottom of the window
 function ecoFit(){if(!document.getElementById('eco').classList.contains('on'))return;
   const top=ecoSvg.getBoundingClientRect().top+scrollY,w=ecoSvg.clientWidth||800;
   const natural=w*ECO_FULL[3]/ECO_FULL[2],h=Math.max(natural,Math.min(innerHeight-top-92,w*.9));ecoSvg.style.height=h+'px';}
 addEventListener('resize',ecoFit);
+// refit whenever the island's width changes (opening/closing a sector, sidebar, window)
+if(window.ResizeObserver){let lastW=0;new ResizeObserver(es=>{const w=Math.round(es[0].contentRect.width);if(w!==lastW){lastW=w;ecoFit();}}).observe(document.querySelector('#eco .island'));}
 document.getElementById('morningSkip').addEventListener('click',()=>setTimeout(ecoFit,0));
 document.querySelector('.nav[data-view="eco"]').addEventListener('click',()=>setTimeout(ecoFit,0));
 addEventListener('keydown',e=>{if(e.key==='Escape'&&ECO_FOCUS&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))ecoClose();});
