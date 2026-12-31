@@ -15,6 +15,7 @@ Personal dashboard for running and monitoring AI-assisted workflows. Opens in a 
 
 ## Day to day
 - Start/serve: desktop icon or `scripts/launch.pyw` → `scripts/server.py` (127.0.0.1:8765 only).
+- Gym: `scripts/hevy.py` (Hevy API, personal key HEVY_API_KEY in private/keys.env; GET requests only, never write to Hevy). Cache in private/gym/hevy.json; fills the Gym sessions goal.
 - Phone: installable web app (`MARC/manifest.webmanifest`, `MARC/sw.js`). Reached via `tailscale serve --bg 8765` (tailnet-only HTTPS proxy to 127.0.0.1). Never use Tailscale Funnel or bind the server to other interfaces.
 - Jobs: `scripts/jobs.py` (import/score/tailor), skill `import-job-alerts`, scheduled weekdays 8am.
 - Investments: `scripts/invest.py` (cards, Trading 212 read-only check, `invest.py account` = read-only account snapshot, shown on the Island), skill `research-investments`, scheduled Mondays 9am.

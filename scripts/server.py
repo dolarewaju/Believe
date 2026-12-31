@@ -18,6 +18,7 @@ from urllib.parse import urlparse, unquote, parse_qs
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jobs  # noqa: E402
 import invest  # noqa: E402
+import hevy  # noqa: E402
 
 ROOT = jobs.ROOT
 PORT = 8765
@@ -208,6 +209,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(agents_view())
         if path == "/api/ecosystem":
             return self._json(eco_view())
+        if path == "/api/hevy":
+            refresh = parse_qs(urlparse(self.path).query).get("refresh", [""])[0] == "1"
+            d = hevy.sync(refresh=refresh)
+            year = jobs.load_json(ECO, {}).get("year", date.today().year)
+            return self._json({**d, "workouts": d.get("workouts", [])[:8], "stats": hevy.stats(d, year)})
         if path == "/api/t212":
             refresh = parse_qs(urlparse(self.path).query).get("refresh", [""])[0] == "1"
             return self._json(invest.account(refresh=refresh))
@@ -316,8 +322,13 @@ def eco_view():
     year = str(eco.get("year", date.today().year))
     before = sorted(m for m in months if m < year)
     base = months[before[-1]] if before else months.get(min((m for m in months if m.startswith(year)), default=""), None)
+    hv = jobs.load_json(hevy.CACHE, {})
+    hv_stats = hevy.stats(hv, eco.get("year", date.today().year)) if hv.get("fetched") else None
     for s in eco["sectors"]:
         for g in s.get("goals", []):
+            if g.get("auto") == "hevy" and hv_stats:
+                g["current"] = hv_stats["year_sessions"]
+                g["auto_note"] = f"Workouts logged in Hevy this year ({hv['fetched'][:16].replace('T', ' ')})"
             if g.get("auto") == "t212" and latest and base:
                 g["current"] = round(max(0, (latest.get("invested") or 0) - (base.get("invested") or 0)), 2)
                 g["auto_note"] = f"Amount invested since 1 Jan, from Trading 212 ({latest['fetched'][:16].replace('T', ' ')})"

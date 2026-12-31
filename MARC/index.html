@@ -1551,6 +1551,7 @@ function ecoPanel(){
     <h3>${ECO.year} goals</h3><div id="ecoGoals">${s.goals.length?s.goals.map((g,i)=>ecoGoalHtml(g,i,ro)).join(''):'<small class="mu">No goals for this sector right now.</small>'}</div>
     ${ro?'':`<div class="nums2" style="display:flex;gap:6px;margin-top:6px"><input id="ngText" placeholder="New goal" style="flex:1;background:rgba(3,11,23,.7);border:1px solid var(--line);border-radius:6px;color:var(--text);padding:6px 8px;font:13px var(--ui)"><select id="ngKind"><option value="check">Tick box</option><option value="money">£ amount</option><option value="count">Number</option></select><button class="btn sm" id="ngAdd">Add</button></div>`}
     ${s.id==='invest'&&!ro?'<h3>Trading 212 (read-only)</h3><div id="t212Box"><small class="mu">Loading…</small></div>':''}
+    ${s.id==='gym'&&!ro?'<h3>Hevy workouts</h3><div id="hevyBox"><small class="mu">Loading…</small></div>':''}
     <h3>Plans</h3><textarea id="ecoPlans" ${dis} placeholder="One plan per line">${esc((s.plans||[]).join('\n'))}</textarea>
     <h3>Notes</h3><textarea id="ecoNotes" ${dis} placeholder="Anything to remember">${esc(s.notes||'')}</textarea>
     <h3>Agent</h3><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
@@ -1561,6 +1562,7 @@ function ecoPanel(){
   document.getElementById('ecoClose').onclick=ecoClose;
   if(ro)return;
   if(s.id==='invest')t212Show(false);
+  if(s.id==='gym')hevyShow(false);
   const collect=()=>[...p.querySelectorAll('#ecoGoals .goal')].map(el=>{const k=el.dataset.kind,text=el.querySelector('.gtext').value.trim()||'Goal';
     return k==='check'?{text,kind:k,done:el.querySelector('input[type=checkbox]').checked}:Object.assign({text,kind:k,current:+el.querySelector('.gcur').value||0,target:+el.querySelector('.gtar').value||0},el.dataset.auto?{auto:el.dataset.auto}:{});});
   p.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{s.goals=collect();s.goals.splice(+b.dataset.del,1);ecoPanel();});
@@ -1575,7 +1577,7 @@ function ecoPanel(){
 // Trading 212 account snapshot (read-only key; figures only, never trades)
 async function t212Show(refresh){const box=document.getElementById('t212Box');if(!box)return;
   if(refresh)box.style.opacity='.5';
-  let a;try{a=await api('/api/t212'+(refresh?'?refresh=1':''));}catch(e){box.innerHTML=`<small class="mu">Could not load: ${esc(e.message)}</small>`;return;}
+  let a;try{a=await (await fetch('/api/t212'+(refresh?'?refresh=1':''))).json();}catch(e){box.innerHTML=`<small class="mu">Could not load: ${esc(e.message)}</small>`;return;}
   box.style.opacity='';
   if(!a.fetched){box.innerHTML=`<small class="mu">${esc(a.error||'Not fetched yet.')}</small> <button class="btn sm" id="t212Ref">Fetch now</button>`;document.getElementById('t212Ref').onclick=()=>t212Show(true);return;}
   const m=n=>'£'+Number(n||0).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -1585,6 +1587,19 @@ async function t212Show(refresh){const box=document.getElementById('t212Box');if
     ${a.holdings&&a.holdings.length?`<div class="list" style="margin-top:8px">${a.holdings.map(h=>`<div class="row"><div class="grow"><b>${esc(h.ticker)}</b><small class="mu">${Number(h.quantity).toLocaleString('en-GB',{maximumFractionDigits:4})} shares · avg ${m(h.avg_price)}</small></div><span style="color:${(h.ppl||0)>=0?'var(--green)':'var(--red)'}">${(h.ppl||0)>=0?'+':''}${m(h.ppl)}</span></div>`).join('')}</div>`:'<small class="mu" style="display:block;margin-top:8px">No holdings yet.</small>'}
     <div class="bar" style="margin-top:8px;justify-content:space-between"><small class="mu">Updated ${new Date(a.fetched).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${a.error?' · '+esc(a.error):a.note?' · '+esc(a.note):''}</small><button class="btn sm" id="t212Ref">↻ Refresh</button></div>`;
   document.getElementById('t212Ref').onclick=async()=>{await t212Show(true);await loadEco(true);};}
+
+// Hevy workouts (read-only) for the Gym sector
+async function hevyShow(refresh){const box=document.getElementById('hevyBox');if(!box)return;
+  if(refresh)box.style.opacity='.5';
+  let h;try{h=await (await fetch('/api/hevy'+(refresh?'?refresh=1':''))).json();}catch(e){box.innerHTML=`<small class="mu">Could not load: ${esc(e.message)}</small>`;return;}
+  box.style.opacity='';
+  if(!h.fetched){box.innerHTML=`<small class="mu">${esc(h.error||'Not synced yet.')}</small> <button class="btn sm" id="hevyRef">Sync now</button>`;document.getElementById('hevyRef').onclick=()=>hevyShow(true);return;}
+  const st=h.stats||{},tile=(l,v)=>`<div class="stat"><small>${l}</small><b>${v}</b></div>`;
+  const d=x=>new Date(x).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+  box.innerHTML=`<div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">${tile('This week',st.week_sessions)}${tile('This month',st.month_sessions)}${tile(ECO.year,st.year_sessions)}</div>
+    ${h.workouts&&h.workouts.length?`<div class="list" style="margin-top:8px">${h.workouts.slice(0,5).map(w=>`<div class="row"><div class="grow"><b>${esc(w.title)}</b><small class="mu">${d(w.start)} · ${w.minutes} min · ${w.sets} sets${w.volume_kg?` · ${Number(w.volume_kg).toLocaleString('en-GB')} kg`:''}</small><small class="mu" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc((w.exercises||[]).join(', '))}</small></div></div>`).join('')}</div>`:'<small class="mu" style="display:block;margin-top:8px">No workouts logged yet.</small>'}
+    <div class="bar" style="margin-top:8px;justify-content:space-between"><small class="mu">Synced ${new Date(h.fetched).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${h.error?' · '+esc(h.error):h.note?' · '+esc(h.note):''}</small><button class="btn sm" id="hevyRef">↻ Sync</button></div>`;
+  document.getElementById('hevyRef').onclick=async()=>{await hevyShow(true);await loadEco(true);};}
 
 function ecoOpen(id){const i=ECO.sectors.findIndex(s=>s.id===id);if(i<0||i>=ECO_POS.length)return;const s0=ECO.sectors[i];
   ECO_FOCUS=id;document.getElementById('ecoWrap').classList.add('focus');const p=document.getElementById('ecoPanel');p.style.display='';
@@ -1633,7 +1648,7 @@ async function loadEco(keep){
   if(!ECO_TIMER&&!reduceMotion())ECO_TIMER=setInterval(ecoTick,4200);
   setTimeout(ecoTick,600);
 }
-loadEco().then(async()=>{if(ECO&&!ECO.demo){try{await api('/api/t212?refresh=1');await loadEco(true);}catch(e){}}});
+loadEco().then(async()=>{if(ECO&&!ECO.demo){try{await api('/api/t212?refresh=1');}catch(e){}try{await api('/api/hevy?refresh=1');}catch(e){}try{await loadEco(true);}catch(e){}}});
 document.querySelector('.nav[data-view="eco"]').addEventListener('click',()=>setTimeout(()=>{if(ECO_FOCUS)ecoClose();},0));
 
 if(location.hash){const b=document.querySelector(`.nav[data-view="${location.hash.slice(1)}"]`);if(b)b.click();}
