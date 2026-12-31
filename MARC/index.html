@@ -382,6 +382,15 @@ body.v-listening .talk{border-color:var(--green);box-shadow:0 0 22px rgba(52,211
 .fadein{animation:efi .8s ease-out}
 @keyframes efi{from{opacity:0}to{opacity:1}}
 .lounge,.lobby{cursor:zoom-in}
+.eco3d{position:absolute;inset:0;display:none;touch-action:none}
+.eco3d canvas{width:100%!important;height:100%!important;display:block;border-radius:inherit;cursor:grab}
+.island.is3d .eco3d{display:block}.island.is3d #ecoSvg{visibility:hidden}.island.is3d{overflow:hidden!important;background:#0b1a36}
+.island.is3d #ecoSvg{width:100%!important}
+.b3layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.b3{position:absolute;left:0;top:0;background:#fff;color:#1e293b;font:600 12px var(--ui);padding:4px 10px;border-radius:12px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.25);animation:efi .3s ease-out}
+.b3::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#fff}
+.timechip{position:absolute;left:12px;top:12px;display:none;font:600 11.5px var(--ui);color:#e2f1ff;background:rgba(3,11,23,.6);border:1px solid var(--line);border-radius:14px;padding:4px 10px;pointer-events:none}
+.island.is3d .timechip{display:inline-block}
 .jump{animation:ejp 1.1s ease-in-out infinite}
 @keyframes ejp{0%,60%,100%{transform:translateY(0)}75%{transform:translateY(-8px)}}
 .dribble{animation:edr .5s ease-in infinite alternate}
@@ -508,6 +517,7 @@ body.v-listening .talk{border-color:var(--green);box-shadow:0 0 22px rgba(52,211
     <div class="panel island">
       <svg id="ecoSvg" viewBox="8 14 1104 616" role="img" aria-label="Island with one tile per sector and its agent"></svg>
       <button class="btn sm back" id="ecoBack">← All of Malonians</button>
+      <div id="eco3d" class="eco3d"><div id="eco3dBubbles" class="b3layer"></div></div><span class="timechip" id="ecoTimeChip"></span>
       <span class="hint" id="ecoHint">Click a tile to zoom into that sector</span>
     </div>
     <div class="panel eco-panel" id="ecoPanel" style="display:none"></div>
@@ -1472,6 +1482,13 @@ function ecoRender(){
   document.getElementById('ecoSum').textContent=`${S.filter(s=>s.state==='working').length} working · ${off} off duty · ${S.length-awake} asleep · ${RESERVES.length} reserves (${RS.seated.length} in the lobby) · ${gd} of ${goals.length} goals done${ECO.demo?' · sample Malonians (your real goals stay on your laptop)':''}`;
   document.getElementById('ecoChips').innerHTML=S.map(s=>`<button class="eco-chip" data-id="${esc(s.id)}"><i style="background:${esc(s.color)}"></i>${esc(s.name)} <span class="es-${s.state}" style="font-size:11px">${slabel(s.state)}</span></button>`).join('');
   document.querySelectorAll('#ecoChips .eco-chip').forEach(b=>b.addEventListener('click',()=>ecoOpen(b.dataset.id)));
+  const look=s=>({shirt:s.sh||SHIRT[s.scene]||'#2a9d8f',skin:s.skin||SK,hair:s.hair||HAIR});
+  window.ECO3D_STATE={year:ECO.year,
+    sectors:S.map(s=>({id:s.id,name:s.name,color:s.color,state:s.state,label:slabel(s.state),scene:s.scene,wake:s.wake,done:s.goals.filter(ecoDone).length,total:s.goals.length,shirt:SHIRT[s.scene]||'#2a9d8f'})),
+    placed:placed.map(o=>({id:o.s.id,reserve:!!o.s.reserve,act:o.act,i:o.i,look:look(o.s)})),
+    seated:RS.seated.map((r,i)=>({id:r.id,i,look:look(r)})),walk:RS.walk.map(r=>({id:r.id,look:look(r)}))};
+  if(window.Island3D&&Island3D.active)Island3D.sync(window.ECO3D_STATE);
+  if(window.Island3D&&Island3D.active)document.getElementById('ecoHint').textContent=matchMedia('(max-width:700px)').matches?'Drag to spin · pinch to zoom · tap a sector':'Drag to spin · scroll to zoom · click a sector';
   dashRender();
 }
 
@@ -1503,12 +1520,12 @@ function dashRender(){
 }
 document.getElementById('dash').addEventListener('click',e=>{const t=e.target.closest('[data-sector]');if(!t)return;document.querySelector('.nav[data-view="eco"]').click();setTimeout(()=>ecoOpen(t.dataset.sector),50);});
 
-function ecoZoom(to){const from=ECO_VB.slice(),t0=performance.now(),dur=reduceMotion()?0:650;
+function ecoZoom(to,meta){if(window.Island3D&&Island3D.active){Island3D.focus(meta||null);return;}const from=ECO_VB.slice(),t0=performance.now(),dur=reduceMotion()?0:650;
   const step=now=>{const k=dur?Math.max(0,Math.min(1,(now-t0)/dur)):1,e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
     ECO_VB=from.map((v,i)=>v+(to[i]-v)*e);ecoSvg.setAttribute('viewBox',ECO_VB.join(' '));if(k<1)requestAnimationFrame(step);};
   requestAnimationFrame(step);}
 
-function ecoSay(id,text,ms=2600){const b=document.getElementById('bub-'+id);if(!b)return;
+function ecoSay(id,text,ms=2600){if(window.Island3D&&Island3D.active){Island3D.say(id,text);return;}const b=document.getElementById('bub-'+id);if(!b)return;
   const t=b.querySelector('text'),w=Math.max(60,text.length*6.2+22);t.textContent=text;
   const r=b.querySelector('rect');r.setAttribute('x',-w/2);r.setAttribute('width',w);
   b.classList.add('on');clearTimeout(b._h);b._h=setTimeout(()=>b.classList.remove('on'),ms);}
@@ -1604,7 +1621,7 @@ async function hevyShow(refresh){const box=document.getElementById('hevyBox');if
 function ecoOpen(id){const i=ECO.sectors.findIndex(s=>s.id===id);if(i<0||i>=ECO_POS.length)return;const s0=ECO.sectors[i];
   ECO_FOCUS=id;document.getElementById('ecoWrap').classList.add('focus');const p=document.getElementById('ecoPanel');p.style.display='';
   document.getElementById('ecoHint').textContent='';const m=document.getElementById('msgr');if(m)m.style.opacity='0';
-  ecoPanel();ecoFit();if(matchMedia('(max-width:1000px)').matches)setTimeout(()=>document.getElementById('ecoPanel').scrollIntoView({behavior:'smooth',block:'start'}),700);const an=ecoAway(s0)&&ECO_ANCHOR[id]?[ECO_ANCHOR[id][0],ECO_ANCHOR[id][1]-40]:ECO_POS[i];ecoZoom([an[0]-205,an[1]-125,410,230]);setTimeout(()=>ecoTick(),700);}
+  ecoPanel();ecoFit();if(matchMedia('(max-width:1000px)').matches)setTimeout(()=>document.getElementById('ecoPanel').scrollIntoView({behavior:'smooth',block:'start'}),700);const an=ecoAway(s0)&&ECO_ANCHOR[id]?[ECO_ANCHOR[id][0],ECO_ANCHOR[id][1]-40]:ECO_POS[i];ecoZoom([an[0]-205,an[1]-125,410,230],{type:'sector',id});setTimeout(()=>ecoTick(),700);}
 function ecoOpenLobby(){ECO_FOCUS='__lobby';document.getElementById('ecoWrap').classList.add('focus');const p=document.getElementById('ecoPanel');p.style.display='';
   document.getElementById('ecoHint').textContent='';const m=document.getElementById('msgr');if(m)m.style.opacity='0';
   const RS=resSplit(),cnt=a=>a.length;
@@ -1615,7 +1632,7 @@ function ecoOpenLobby(){ECO_FOCUS='__lobby';document.getElementById('ecoWrap').c
     <h3>New sector?</h3><small class="mu">Tell Claude about a new area of your year (for example "add a sector for my driving test") and a reserve gets the job, with its own room on the island.</small>
     <div class="acts" style="margin-top:14px"><button class="btn sm" id="ecoClose">Close</button></div>`;
   document.getElementById('ecoClose').onclick=ecoClose;
-  ecoFit();ecoZoom([LOBBY_C[0]-215,LOBBY_C[1]-150,430,241]);setTimeout(()=>ecoTick(),700);}
+  ecoFit();ecoZoom([LOBBY_C[0]-215,LOBBY_C[1]-150,430,241],{type:'lobby'});setTimeout(()=>ecoTick(),700);}
 function ecoOpenLounge(){ECO_FOCUS='__lounge';document.getElementById('ecoWrap').classList.add('focus');const p=document.getElementById('ecoPanel');p.style.display='';
   document.getElementById('ecoHint').textContent='';const m=document.getElementById('msgr');if(m)m.style.opacity='0';
   const off=ECO.sectors.filter(ecoAway).concat(RESERVES.filter(r=>ECO_ACT[r.id]&&ECO_ACT[r.id]!=='lobby')),where=s=>({pingpong:'playing table tennis',pool:'playing pool',hoop:'shooting hoops',arcade:'on the arcade machines',swim:'swimming',float:'floating in the pool',beach:'relaxing on the beach',chill:'chilling by the pool with a drink'}[ECO_ACT[s.id]]||'hanging out');
@@ -1624,14 +1641,15 @@ function ecoOpenLounge(){ECO_FOCUS='__lounge';document.getElementById('ecoWrap')
     <h3>Who's here</h3>${off.length?off.map(s=>`<div class="goal" style="cursor:pointer" ${s.reserve?'data-lobby="1"':`data-go="${esc(s.id)}"`}><div class="gt"><label><i style="width:10px;height:10px;border-radius:50%;background:${esc(s.color||s.sh)};display:inline-block"></i><b>${esc(s.name)}</b></label><small class="mu">${where(s)} · ${s.reserve?'reserve':slabel(s.state)}</small></div></div>`).join(''):'<small class="mu">Nobody right now: everyone is working or asleep.</small>'}
     <div class="acts" style="margin-top:14px"><button class="btn sm" id="ecoClose">Close</button></div>`;
   document.getElementById('ecoClose').onclick=ecoClose;p.querySelectorAll('[data-go]').forEach(d=>d.onclick=()=>ecoOpen(d.dataset.go));p.querySelectorAll('[data-lobby]').forEach(d=>d.onclick=()=>ecoOpenLobby());
-  ecoFit();const c=LW(LC,L(0,0));ecoZoom([c[0]-215,c[1]-140,430,241]);setTimeout(()=>ecoTick(),700);}
+  ecoFit();const c=LW(LC,L(0,0));ecoZoom([c[0]-215,c[1]-140,430,241],{type:'lounge'});setTimeout(()=>ecoTick(),700);}
 function ecoClose(){ECO_FOCUS=null;document.getElementById('ecoWrap').classList.remove('focus');document.getElementById('ecoPanel').style.display='none';
   document.getElementById('ecoHint').textContent='Click a tile to zoom into that sector';setTimeout(ecoFit,0);const m=document.getElementById('msgr');if(m)m.style.opacity='';ecoZoom(ECO_FULL);}
 document.getElementById('ecoBack').onclick=ecoClose;
 // make the island fill the space down to the bottom of the window
 function ecoFit(){if(!document.getElementById('eco').classList.contains('on'))return;
   const top=ecoSvg.getBoundingClientRect().top+scrollY,w=ecoSvg.clientWidth||800;
-  const natural=w*ECO_FULL[3]/ECO_FULL[2],phone=matchMedia('(max-width:700px)').matches,h=phone?natural:Math.max(natural,Math.min(innerHeight-top-92,w*.9));ecoSvg.style.height=h+'px';}
+  const natural=w*ECO_FULL[3]/ECO_FULL[2],phone=matchMedia('(max-width:700px)').matches,is3d=!!(window.Island3D&&Island3D.active);
+  const h=is3d?(phone?Math.max(380,innerHeight*.62):Math.max(480,Math.min(innerHeight-top-92,w*.75))):phone?natural:Math.max(natural,Math.min(innerHeight-top-92,w*.9));ecoSvg.style.height=h+'px';}
 addEventListener('resize',ecoFit);
 // refit whenever the island's width changes (opening/closing a sector, sidebar, window)
 if(window.ResizeObserver){let lastW=0;new ResizeObserver(es=>{const w=Math.round(es[0].contentRect.width);if(w!==lastW){lastW=w;ecoFit();}}).observe(document.querySelector('#eco .island'));}
@@ -1654,5 +1672,7 @@ document.querySelector('.nav[data-view="eco"]').addEventListener('click',()=>set
 if(location.hash){const b=document.querySelector(`.nav[data-view="${location.hash.slice(1)}"]`);if(b)b.click();}
 document.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click',()=>document.querySelector(`.nav[data-view="${b.dataset.goto}"]`).click()));
 </script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module" src="island3d.js"></script>
 </body>
 </html>
