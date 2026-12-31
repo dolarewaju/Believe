@@ -374,7 +374,11 @@ body.v-listening .talk{border-color:var(--green);box-shadow:0 0 22px rgba(52,211
 @keyframes ebt{50%{transform:translate(-6px,3px) rotate(-1deg)}}
 .fadein{animation:efi .8s ease-out}
 @keyframes efi{from{opacity:0}to{opacity:1}}
-.lounge,.lobby{cursor:zoom-in}.res{cursor:pointer}.lounge:hover .top{filter:brightness(1.05)}
+.lounge,.lobby{cursor:zoom-in}
+.jump{animation:ejp 1.1s ease-in-out infinite}
+@keyframes ejp{0%,60%,100%{transform:translateY(0)}75%{transform:translateY(-8px)}}
+.dribble{animation:edr .5s ease-in infinite alternate}
+@keyframes edr{to{transform:translateY(12px)}}.res{cursor:pointer}.lounge:hover .top{filter:brightness(1.05)}
 #ecoSvg .face{fill:#5c3d1e;font:700 10.5px var(--ui);text-anchor:middle;pointer-events:none}
 #ecoSvg .face.st-t{font-size:9px;letter-spacing:.08em;text-transform:uppercase;fill:#4a2f15}
 @media (max-width:1000px){.eco-wrap.focus{grid-template-columns:minmax(0,1fr)}}
@@ -1233,22 +1237,24 @@ function isoBox(c,A,B,h,top,left,right){const q=[add(add(c,A,-1),B,-1),add(add(c
   const up=q.map(p=>[p[0],p[1]-h]);
   return `<polygon points="${ptsS([q[3],q[2],up[2],up[3]])}" fill="${left}"/><polygon points="${ptsS([q[2],q[1],up[1],up[2]])}" fill="${right}"/><polygon points="${ptsS(up)}" fill="${top}"/>`;}
 // slots for each activity (world coords of the agent's feet) + the pose to draw
-const LC=LOUNGE_C,PC=POOL_C;
+const LC=LOUNGE_C,PC=POOL_C,CC=P(3,2); // CC = outdoor basketball court
 const ACTS={
   pingpong:{n:2,pair:true,spots:[LW(LC,add(L(-.38,0),[-21,10.5],1.55)),LW(LC,add(L(-.38,0),[-21,10.5],-1.55))],pose:'paddle',say:['Your serve!','Nice rally!','Ping… pong…']},
   pool:{n:2,pair:true,spots:[LW(LC,add(L(.15,0),[-20,10],1.6)),LW(LC,add(L(.15,0),[-20,10],-1.6))],pose:'cue',say:['Corner pocket','Your shot','Eight ball…']},
   hoop:{n:1,spots:[LW(LC,L(.62,.4))],pose:'shoot',say:['Swish!','Nothing but net','Buzzer beater!']},
   arcade:{n:2,spots:[LW(LC,L(-.7,-.62)),LW(LC,L(-.7,.6))],pose:'arcade',say:['High score!','One more go','Level up!']},
-  swim:{n:2,spots:[[PC[0]-30,PC[1]+2],[PC[0]+22,PC[1]-6]],pose:'swim',say:['Water\'s lovely','Cannonball!','Another length']},
-  float:{n:1,spots:[[PC[0]+6,PC[1]+16]],pose:'float',say:['Just floating','Living the dream']},
-  beach:{n:5,spots:[[182,330],[290,384],[398,438],[600,506],[760,430]],pose:'lie',say:['Sun\'s out','Pure bliss','Five more minutes']}};
-const ACT_ORDER=['pingpong','pool','beach','swim','hoop','arcade','float'];
+  bball:{n:3,min:2,spots:[[CC[0]-30,CC[1]+20],[CC[0]-12,CC[1]-4],[CC[0]+34,CC[1]+16]],pose:'bball',say:['Swish!','Pass it!','Defence!','And one!','Nothing but net']},
+  chill:{n:3,spots:[[PC[0]-46,PC[1]-13],[PC[0]+26,PC[1]-23],[PC[0]+50,PC[1]-11]],pose:'sitpool',say:['Cheers!','This is the life','Shades on','Another mocktail?','Perfect weather']},
+  swim:{n:2,spots:[[PC[0]-30,PC[1]+8],[PC[0]+26,PC[1]+6]],pose:'swim',say:['Water\'s lovely','Cannonball!','Another length']},
+  float:{n:1,spots:[[PC[0]-2,PC[1]+22]],pose:'float',say:['Just floating','Living the dream']},
+  beach:{n:5,spots:[[182,330],[290,384],[398,438],[600,506],[515,528]],pose:'lie',say:['Sun\'s out','Pure bliss','Five more minutes']}};
+const ACT_ORDER=['pingpong','bball','pool','chill','beach','swim','hoop','arcade','float'];
 function ecoAssign(away){
   const order=ACT_ORDER.slice(ECO_ROT%ACT_ORDER.length).concat(ACT_ORDER.slice(0,ECO_ROT%ACT_ORDER.length));
   const out=[],left=away.slice();
   for(const k of order){const a=ACTS[k];if(!left.length)break;
-    if(a.pair){if(left.length<2)continue;for(let i=0;i<2;i++)out.push({s:left.shift(),act:k,at:a.spots[i],i});}
-    else for(let i=0;i<a.n&&left.length;i++)out.push({s:left.shift(),act:k,at:a.spots[i],i});}
+    const mn=a.min||(a.pair?2:1);if(left.length<mn)continue;
+    for(let i=0;i<a.n&&left.length;i++)out.push({s:left.shift(),act:k,at:a.spots[i],i});}
   return out;}
 function poseAgent(o){
   const s=o.s,sh=s.sh||SHIRT[s.scene]||'#2a9d8f',[x,y]=o.at,sk=s.skin||SK,hr=s.hair||HAIR,person2=(a,b,c,d)=>person(a,b,c,d,sk,hr);let g='';
@@ -1260,11 +1266,23 @@ function poseAgent(o){
       g=person2(x,y,sh,`<g class="lift"><rect x="-12" y="-50" width="4.5" height="18" rx="2" fill="${sh}"/><rect x="7.5" y="-50" width="4.5" height="18" rx="2" fill="${sh}"/></g>`)+
         `<circle r="4.5" fill="#f77f00" stroke="#9c4500" stroke-width=".8"><animateMotion dur="1.7s" repeatCount="indefinite" path="M${x} ${y-56} Q ${(x+rim[0])/2} ${Math.min(y,rim[1])-55} ${rim[0]} ${rim[1]+2} L ${rim[0]} ${rim[1]+30}"/></circle>`;break;}
     case 'arcade':g=person2(x,y,sh,typing(sh));break;
-    case 'swim':g=`<g class="bob" style="animation-delay:${o.i*.7}s"><ellipse cx="${x}" cy="${y}" rx="11" ry="4" fill="#fff" opacity=".55"/><circle cx="${x}" cy="${y-7}" r="7" fill="${sk}"/><path d="M${x-7} ${y-8}q2-9 9-8q6 1 5 7q-5-4-14 1z" fill="${hr}"/><circle cx="${x-2.4}" cy="${y-6.5}" r="1" fill="${INK}"/><circle cx="${x+2.4}" cy="${y-6.5}" r="1" fill="${INK}"/></g><g class="splash" style="animation-delay:${o.i*.7}s"><path d="M${x-14} ${y-2}q-4-6 2-8M${x+14} ${y-2}q4-6-2-8" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></g>`;break;
-    case 'float':g=`<g class="bob"><ellipse cx="${x}" cy="${y}" rx="16" ry="7" fill="none" stroke="#ff8fab" stroke-width="6"/><rect x="${x-6}" y="${y-18}" width="12" height="15" rx="5" fill="${sh}"/><circle cx="${x}" cy="${y-24}" r="7" fill="${sk}"/><path d="M${x-7} ${y-25}q2-9 9-8q6 1 5 7q-5-4-14 1z" fill="${hr}"/><rect x="${x-5}" y="${y-26}" width="10" height="3" rx="1.5" fill="#212529"/></g>`;break;
+    case 'bball':{const rim=[CC[0],CC[1]-66];
+      if(o.i===0)g=person2(x,y,sh,`<g class="lift"><rect x="-12" y="-50" width="4.5" height="18" rx="2" fill="${sh}"/><rect x="7.5" y="-50" width="4.5" height="18" rx="2" fill="${sh}"/></g>`)+
+        `<circle r="4.5" fill="#f77f00" stroke="#9c4500" stroke-width=".8"><animateMotion dur="1.6s" repeatCount="indefinite" path="M${x} ${y-58} Q ${(x+rim[0])/2} ${rim[1]-50} ${rim[0]} ${rim[1]+1} L ${rim[0]} ${rim[1]+40}"/></circle>`;
+      else if(o.i===1)g=`<g class="jump">${person2(x,y,sh,`<rect x="-14" y="-52" width="4.5" height="20" rx="2" fill="${sh}" transform="rotate(-12 -12 -32)"/><rect x="9.5" y="-52" width="4.5" height="20" rx="2" fill="${sh}" transform="rotate(12 12 -32)"/>`)}</g>`;
+      else g=person2(x,y,sh,`<rect x="-12" y="-31" width="4.5" height="15" rx="2.2" fill="${sh}"/><rect x="7.5" y="-30" width="4.5" height="12" rx="2.2" fill="${sh}"/>`)+`<g class="dribble"><circle cx="${x+11}" cy="${y-14}" r="4.5" fill="#f77f00" stroke="#9c4500" stroke-width=".8"/></g>`;
+      break;}
+    case 'sitpool':g=`<g transform="translate(${x} ${y})"><rect x="-6" y="-3" width="5" height="12" rx="2" fill="${sk}" opacity=".7"/><rect x="1" y="-3" width="5" height="12" rx="2" fill="${sk}" opacity=".7"/>
+      <ellipse cx="0" cy="9" rx="10" ry="2.6" fill="#fff" opacity=".55"/><rect x="-8" y="-21" width="16" height="19" rx="6" fill="${sh}"/>
+      <rect x="-11" y="-19" width="4" height="12" rx="2" fill="${sh}"/><rect x="6" y="-20" width="10" height="4" rx="2" fill="${sh}"/>
+      <path d="M13 -30h8l-1.6 10h-4.8z" fill="#ffd166" stroke="#fff" stroke-width=".6"/><path d="M19 -30l3-7" stroke="#e63946" stroke-width="1.1"/><path d="M12 -31q4.5-6 9 0z" fill="#ff006e"/>
+      <circle cx="0" cy="-29" r="8" fill="${sk}"/><path d="M-8 -30q2-10 10-9q7 1 6 8q-6-5-16 1z" fill="${hr}"/>
+      <rect x="-6.5" y="-31" width="5.5" height="3.6" rx="1.5" fill="#212529"/><rect x="1" y="-31" width="5.5" height="3.6" rx="1.5" fill="#212529"/><path d="M-1 -29.5h2" stroke="#212529" stroke-width="1"/></g>`;break;
+    case 'swim':g=`<g class="bob" style="animation-delay:${o.i*.7}s"><ellipse cx="${x}" cy="${y}" rx="11" ry="4" fill="#fff" opacity=".55"/><circle cx="${x}" cy="${y-7}" r="7" fill="${sk}"/><path d="M${x-7} ${y-8}q2-9 9-8q6 1 5 7q-5-4-14 1z" fill="${hr}"/>${o.i===1?`<rect x="${x-6}" y="${y-9}" width="12" height="3.4" rx="1.5" fill="#212529"/><path d="M${x+9} ${y-16}h7l-1.4 9h-4.2z" fill="#ffd166"/><path d="M${x+8} ${y-17}q4-5 8 0z" fill="#06d6a0"/>`:`<circle cx="${x-2.4}" cy="${y-6.5}" r="1" fill="${INK}"/><circle cx="${x+2.4}" cy="${y-6.5}" r="1" fill="${INK}"/>`}</g><g class="splash" style="animation-delay:${o.i*.7}s"><path d="M${x-14} ${y-2}q-4-6 2-8M${x+14} ${y-2}q4-6-2-8" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></g>`;break;
+    case 'float':g=`<g class="bob"><ellipse cx="${x}" cy="${y}" rx="16" ry="7" fill="none" stroke="#ff8fab" stroke-width="6"/><rect x="${x-6}" y="${y-18}" width="12" height="15" rx="5" fill="${sh}"/><circle cx="${x}" cy="${y-24}" r="7" fill="${sk}"/><path d="M${x-7} ${y-25}q2-9 9-8q6 1 5 7q-5-4-14 1z" fill="${hr}"/><rect x="${x-5}" y="${y-26}" width="10" height="3" rx="1.5" fill="#212529"/><path d="M${x+9} ${y-24}h7l-1.4 9h-4.2z" fill="#ffd166"/><path d="M${x+15} ${y-24}l3-6" stroke="#e63946" stroke-width="1"/></g>`;break;
     case 'lie':g=`<g transform="translate(${x} ${y}) rotate(26.6)"><rect x="-17" y="-7" width="30" height="9" rx="4" fill="${sh}"/><rect x="11" y="-6" width="12" height="6" rx="3" fill="${INK}"/><circle cx="-21" cy="-4" r="6.5" fill="${sk}"/><path d="M-27 -5q1-8 8-7" stroke="${hr}" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="-25" y="-7" width="8" height="2.6" rx="1.3" fill="#212529"/></g>`;break;}
   return g;}
-const PERCH={paddle:[0,-56],cue:[0,-56],shoot:[0,-66],arcade:[0,-56],swim:[0,-22],float:[0,-40],lie:[0,-20]};
+const PERCH={paddle:[0,-56],cue:[0,-56],shoot:[0,-66],arcade:[0,-56],swim:[0,-22],float:[0,-40],lie:[0,-20],bball:[0,-62],sitpool:[0,-44]};
 
 // start offset for an agent that has moved since the last render (it then walks to its new spot)
 function moverStyle(id,to){const fr=ECO_PREV[id];if(!fr||reduceMotion()||(Math.abs(fr[0]-to[0])<2&&Math.abs(fr[1]-to[1])<2))return '';
@@ -1285,7 +1303,7 @@ const M=(u,v)=>[-120*u+55*v,60*u+27.5*v];           // lobby local coords (u: ba
 const SEATS=[];for(const v of [-.42,.36])for(const u of [-.7,-.42,-.14,.14,.42])SEATS.push(M(u,v));
 const LOBBY_SAY=['Waiting for my sector…','Any jobs yet?','Ready when you are','Reading the onboarding docs','Is it my turn?'];
 function resSplit(){ // who is out in the lounge, who is walking, who is seated
-  const n=RESERVES.length,k=4+(ECO_ROT%3),st=(ECO_ROT*3)%n,rot=RESERVES.slice(st).concat(RESERVES.slice(0,st));
+  const n=RESERVES.length,k=6+(ECO_ROT%3),st=(ECO_ROT*3)%n,rot=RESERVES.slice(st).concat(RESERVES.slice(0,st));
   return {out:rot.slice(0,k),walk:rot.slice(k,k+3),seated:rot.slice(k+3)};}
 function seated(x,y,r,i){const sk=r.skin,hr=r.hair,sh=r.sh,extra=i%3===0?`<rect x="-4" y="-20" width="8" height="10" rx="1.5" fill="#212529"/><rect x="-3" y="-19" width="6" height="7" rx="1" fill="#4cc9f0" class="pulse2"/>`:i%3===1?`<path d="M-8 -18l8 3 8-3v9l-8 3-8-3z" fill="#fefae0" stroke="#b08968" stroke-width=".8"/>`:'';
   return `<g transform="translate(${x} ${y})"><rect x="-6" y="-11" width="5" height="10" rx="2" fill="${INK}"/><rect x="1" y="-11" width="5" height="10" rx="2" fill="${INK}"/>
@@ -1350,6 +1368,19 @@ function loungeArt(){
   {const [x,y]=L(.95,-.62);g+=`<ellipse cx="${x}" cy="${y+1}" rx="8" ry="3" fill="#000" opacity=".15"/><path d="M${x} ${y}V${y-52}" stroke="#495057" stroke-width="3"/><polygon points="${ptsS([[x-4,y-70],[x+12,y-62],[x+12,y-48],[x-4,y-56]])}" fill="#fff" stroke="#adb5bd"/><ellipse cx="${x-9}" cy="${y-46}" rx="8" ry="3" fill="none" stroke="#f77f00" stroke-width="2"/><path d="M${x-16} ${y-46}l3 9M${x-9} ${y-43}v9M${x-2} ${y-46}l-3 9" stroke="#fff" stroke-width="1" opacity=".8"/>`;}
   return g+'</g>';}
 
+function courtArt(){
+  const [x,y]=CC;
+  return `<g transform="translate(${x} ${y})">
+    <polygon points="-110,0 0,55 0,73 -110,18" fill="#e9c46a"/><polygon points="110,0 0,55 0,73 110,18" fill="#d4a373"/>
+    <polygon class="top" points="0,-55 110,0 0,55 -110,0" fill="#f4a261"/>
+    <polygon points="0,-46 92,0 0,46 -92,0" fill="none" stroke="#fff" stroke-width="1.6" opacity=".85"/>
+    <polygon points="0,-46 30,-31 0,-16 -30,-31" fill="#e76f51" stroke="#fff" stroke-width="1.4"/>
+    <ellipse cx="0" cy="12" rx="22" ry="11" fill="none" stroke="#fff" stroke-width="1.4" opacity=".85"/>
+    <path d="M-60 -16q60 40 120 0" fill="none" stroke="#fff" stroke-width="1.4" opacity=".7"/>
+    <ellipse cx="0" cy="-44" rx="7" ry="2.5" fill="#000" opacity=".15"/><path d="M0 -44V-72" stroke="#495057" stroke-width="3"/>
+    <rect x="-13" y="-90" width="26" height="17" rx="1.5" fill="#fff" stroke="#adb5bd"/><rect x="-5" y="-84" width="10" height="7" fill="none" stroke="#e63946" stroke-width="1.2"/>
+    <ellipse cx="0" cy="-66" rx="7.5" ry="2.6" fill="none" stroke="#f77f00" stroke-width="2"/><path d="M-6 -66l2 8M0 -64v8M6 -66l-2 8" stroke="#fff" stroke-width=".9" opacity=".85"/>
+    <text class="face" transform="translate(-55 41) skewY(26.565)">Court</text></g>`;}
 function poolArt(){
   const [x,y]=PC;
   return `<g transform="translate(${x} ${y})">
@@ -1380,14 +1411,15 @@ function ecoRender(){
     <g class="boat"><path d="M992 470h52l-8 12h-36z" fill="#fff"/><path d="M1016 470v-30l18 26z" fill="#ffd166"/><path d="M1016 470v-24l-14 22z" fill="#f8f9fa"/></g>
     <polygon points="${ptsS(side)}" fill="#d4a373"/><polygon points="${ptsS(side2)}" fill="#bc8a5f"/><polygon points="${ptsS(base)}" fill="#f6dfae"/>
     <polygon points="${ptsS(shore)}" fill="#f9e7c2" opacity=".7"/>
-    ${palm(98,312,.95)}${palm(470,478,.9)}${palm(662,520,.85)}${palm(985,350,.8)}${bush(232,240)}${bush(905,425)}${jetty()}${beachArt()}${WALK_PATHS.map(d=>`<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 11"/>`).join('')}`;
+    ${palm(98,312,.95)}${palm(470,478,.9)}${palm(640,530,.85)}${palm(985,350,.8)}${bush(232,240)}${bush(905,425)}${jetty()}${beachArt()}${WALK_PATHS.map(d=>`<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 11"/>`).join('')}`;
   // drawables sorted back to front: rooms, lounge, pool
   const RS=resSplit();
-  const items=S.map((s,i)=>({y:ECO_POS[i][1],x:ECO_POS[i][0],s})).concat([{y:LC[1],x:LC[0],lounge:true},{y:PC[1],x:PC[0],pool:true},{y:LOBBY_C[1],x:LOBBY_C[0],lobby:true}]).sort((a,b)=>a.y-b.y||a.x-b.x);
+  const items=S.map((s,i)=>({y:ECO_POS[i][1],x:ECO_POS[i][0],s})).concat([{y:LC[1],x:LC[0],lounge:true},{y:PC[1],x:PC[0],pool:true},{y:LOBBY_C[1],x:LOBBY_C[0],lobby:true},{y:CC[1],x:CC[0],court:true}]).sort((a,b)=>a.y-b.y||a.x-b.x);
   for(const it of items){
     if(it.lounge){g+=loungeArt();continue;}
     if(it.pool){g+=poolArt();continue;}
     if(it.lobby){g+=lobbyArt(RS.seated);continue;}
+    if(it.court){g+=courtArt();continue;}
     const {s,x,y}=it,col=esc(s.color||'#d0f4de'),i=S.indexOf(s),[a,b]=ROOM_GRID[i];
     const wl=a===0?`<polygon points="-110,0 0,-55 0,-83 -110,-28" fill="#efe3cc"/><polygon points="-110,0 0,-55 0,-61 -110,-6" fill="#dcc8a6"/><polygon points="-80,-24 -50,-39 -50,-57 -80,-42" fill="#bde0fe" opacity=".8"/>`:'';
     const wr=b===0?`<polygon points="0,-55 110,0 110,-28 0,-83" fill="#e4d3b3"/><polygon points="0,-55 110,0 110,-6 0,-61" fill="#cfb88f"/><polygon points="30,-40 62,-24 62,-42 30,-58" fill="#bde0fe" opacity=".8"/>`:'';
@@ -1504,7 +1536,7 @@ function ecoPanel(){
   const ro=!!ECO.demo,dis=ro?'disabled':'';
   const wake=s.wake?new Date(s.wake+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):'';
   p.innerHTML=`<div class="ph"><h2 class="nm">${esc(s.name)}</h2><span class="estate es-${s.state}">${slabel(s.state)}</span></div>
-    <p class="mission">${esc(s.mission||'')}</p>${ecoAway(s)&&ECO_ACT[s.id]?`<p class="mu">Off duty: ${{pingpong:'playing table tennis',pool:'playing pool',hoop:'shooting hoops',arcade:'on the arcade machines',swim:'swimming',float:'floating in the pool',beach:'relaxing on the beach'}[ECO_ACT[s.id]]} until you set it to working.</p>`:''}${wake&&s.state==='sleeping'?`<p class="mu">⏰ Wakes ${wake}</p>`:''}
+    <p class="mission">${esc(s.mission||'')}</p>${ecoAway(s)&&ECO_ACT[s.id]?`<p class="mu">Off duty: ${{pingpong:'playing table tennis',pool:'playing pool',hoop:'shooting hoops',arcade:'on the arcade machines',swim:'swimming',float:'floating in the pool',beach:'relaxing on the beach',bball:'playing basketball',chill:'chilling by the pool with a drink'}[ECO_ACT[s.id]]} until you set it to working.</p>`:''}${wake&&s.state==='sleeping'?`<p class="mu">⏰ Wakes ${wake}</p>`:''}
     <h3>${ECO.year} goals</h3><div id="ecoGoals">${s.goals.length?s.goals.map((g,i)=>ecoGoalHtml(g,i,ro)).join(''):'<small class="mu">No goals for this sector right now.</small>'}</div>
     ${ro?'':`<div class="nums2" style="display:flex;gap:6px;margin-top:6px"><input id="ngText" placeholder="New goal" style="flex:1;background:rgba(3,11,23,.7);border:1px solid var(--line);border-radius:6px;color:var(--text);padding:6px 8px;font:13px var(--ui)"><select id="ngKind"><option value="check">Tick box</option><option value="money">£ amount</option><option value="count">Number</option></select><button class="btn sm" id="ngAdd">Add</button></div>`}
     ${s.id==='invest'&&!ro?'<h3>Trading 212 (read-only)</h3><div id="t212Box"><small class="mu">Loading…</small></div>':''}
@@ -1560,7 +1592,7 @@ function ecoOpenLobby(){ECO_FOCUS='__lobby';document.getElementById('ecoWrap').c
   ecoFit();ecoZoom([LOBBY_C[0]-215,LOBBY_C[1]-150,430,241]);setTimeout(()=>ecoTick(),700);}
 function ecoOpenLounge(){ECO_FOCUS='__lounge';document.getElementById('ecoWrap').classList.add('focus');const p=document.getElementById('ecoPanel');p.style.display='';
   document.getElementById('ecoHint').textContent='';const m=document.getElementById('msgr');if(m)m.style.opacity='0';
-  const off=ECO.sectors.filter(ecoAway).concat(RESERVES.filter(r=>ECO_ACT[r.id]&&ECO_ACT[r.id]!=='lobby')),where=s=>({pingpong:'playing table tennis',pool:'playing pool',hoop:'shooting hoops',arcade:'on the arcade machines',swim:'swimming',float:'floating in the pool',beach:'relaxing on the beach'}[ECO_ACT[s.id]]||'hanging out');
+  const off=ECO.sectors.filter(ecoAway).concat(RESERVES.filter(r=>ECO_ACT[r.id]&&ECO_ACT[r.id]!=='lobby')),where=s=>({pingpong:'playing table tennis',pool:'playing pool',hoop:'shooting hoops',arcade:'on the arcade machines',swim:'swimming',float:'floating in the pool',beach:'relaxing on the beach',bball:'playing basketball',chill:'chilling by the pool with a drink'}[ECO_ACT[s.id]]||'hanging out');
   p.innerHTML=`<div class="ph"><h2 class="nm">The Lounge</h2><span class="estate es-idle">${off.length} here</span></div>
     <p class="mission">Agents with nothing to do right now come here to play games, swim and relax. When you set a sector to <b>working</b>, its agent goes back to its room. Sleeping agents stay in bed until their wake date.</p>
     <h3>Who's here</h3>${off.length?off.map(s=>`<div class="goal" style="cursor:pointer" ${s.reserve?'data-lobby="1"':`data-go="${esc(s.id)}"`}><div class="gt"><label><i style="width:10px;height:10px;border-radius:50%;background:${esc(s.color||s.sh)};display:inline-block"></i><b>${esc(s.name)}</b></label><small class="mu">${where(s)} · ${s.reserve?'reserve':slabel(s.state)}</small></div></div>`).join(''):'<small class="mu">Nobody right now: everyone is working or asleep.</small>'}
