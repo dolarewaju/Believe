@@ -22,13 +22,14 @@ ECO = ROOT / "private" / "ecosystem.json"
 T212 = ROOT / "private" / "invest" / "t212-account.json"
 HEVY = ROOT / "private" / "gym" / "hevy.json"
 TODOS = ROOT / "private" / "todos.json"
+TIKTOK = ROOT / "private" / "tiktok" / "channels.json"
 CLOUD = ROOT / "private" / "cloud"
 OUT, SITE = CLOUD / "out", CLOUD / "site"
 FIELDS = ("name", "scene", "color", "status", "mission", "goals", "plans", "notes", "wake", "updated")
 
 CSS = """
 /* ---------- private online copy ---------- */
-.cloud .nav:not([data-view="eco"]):not([data-view="dash"]),.cloud .navsep,.cloud .voice,.cloud .bottom,.cloud .top,.cloud #onlineBanner{display:none!important}
+.cloud .nav:not([data-view="eco"]):not([data-view="dash"]):not([data-view="tiktok"]),.cloud .navsep,.cloud .voice,.cloud .bottom,.cloud .top,.cloud #onlineBanner{display:none!important}
 .cloud #dash .row:has(#watchRow),.cloud #dash .row:has(#skillsRow),.cloud #dash [data-goto="invest"],.cloud #dash .panel:has(#skillsMini),.cloud #dash .panel:has(.llms){display:none}
 .cloud .shell{grid-template-rows:minmax(0,1fr)}
 #cloudNote{margin-bottom:12px;padding:10px 14px;border:1px solid var(--amber);border-radius:8px;font-size:13.5px;background:var(--panel-solid)}
@@ -56,7 +57,7 @@ def build():
     s = s[:i] + '<script src="cloud-adapter.js"></script>\n' + s[i:]
     SITE.mkdir(parents=True, exist_ok=True)
     (SITE / "index.html").write_text(s, encoding="utf-8")
-    for f in ("island3d.js", "cloud-adapter.js", "daily.js", "verses.js"):
+    for f in ("island3d.js", "cloud-adapter.js", "daily.js", "verses.js", "tiktok.js"):
         shutil.copyfile(ROOT / "MARC" / f, SITE / f)
     return {"site": str(SITE), "files": sorted(p.name for p in SITE.iterdir())}
 
@@ -87,6 +88,8 @@ def export():
     t = load_json(T212, {})
     if t.get("latest"):
         files.append(_write("marc/t212", t))
+    if load_json(TIKTOK, {}).get("channels"):
+        files.append(_write("marc/tiktok", load_json(TIKTOK, {})))  # laptop is the source; the online page only shows it
     if load_json(TODOS, {}).get("items"):
         files.append(_write("marc/todos", load_json(TODOS, {})))
     return {"files": files}
@@ -134,6 +137,9 @@ def merge(path, marc):
     ver = lambda i: online.get(i, {}).get("version")
     if t.get("latest") and t != online.get("t212", {}).get("data"):
         files.append(_write("marc/t212", t, ver("t212")))
+    tk = load_json(TIKTOK, {})
+    if tk.get("channels") and tk != online.get("tiktok", {}).get("data"):
+        files.append(_write("marc/tiktok", tk, ver("tiktok")))
     # checklist: item by item, newest edit wins
     here, there = load_json(TODOS, {"items": []})["items"], online.get("todos", {}).get("data", {}).get("items", [])
     best = {}

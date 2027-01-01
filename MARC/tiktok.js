@@ -1,0 +1,44 @@
+// TikTok studio view: one card per account, with its videos from idea to posted. Data: /api/tiktok.
+(() => {
+  const $ = (id) => document.getElementById(id), root = $('tiktok'); if (!root) return;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const num = (n) => Number(n || 0).toLocaleString('en-GB'), LABEL = { idea: 'Idea', making: 'Being made', ready: 'Ready to post', posted: 'Posted' }, STATE = { active: 'Active', next: 'Up next', later: 'Later' };
+  const GOALS = [['followers', 'Followers', 10000], ['views30', 'Views, last 30 days', 100000]];
+  let data = null, open = null;
+  async function save(body, done) { try { data = await api('/api/tiktok/update', body); toast(done); draw(); } catch (e) { toast('Could not save: ' + e.message); } }
+
+  function goal(c, [key, name, target]) {
+    const d = el('div', 'tkGoal'), top = el('div'), v = Number(c[key] || 0), bar = el('div', 'pbar'), fill = el('i'); top.append(el('span', '', name), el('b', '', `${num(v)} of ${num(target)}`)); fill.style.width = Math.min(100, v / target * 100) + '%'; fill.style.background = c.color; bar.append(fill); d.append(top, bar); return d;
+  }
+  function video(v) {
+    const li = el('li'), info = el('div', 'tkInfo'), acts = el('div', 'tkActs'); info.append(el('b', '', v.title + (v.part ? ` · Part ${v.part}` : '')), el('small', 'mu', [v.length, v.note, v.url ? `${num(v.views)} views` : ''].filter(Boolean).join(' · '))); li.append(el('span', 'tkPill s-' + v.status, LABEL[v.status]), info, acts);
+    const btn = (t, fn, cls = '') => { const b = el('button', 'btn sm ' + cls, t); b.onclick = fn; acts.append(b); };
+    if (v.file) { btn('Watch', () => play(v), 'ok'); const a = el('a', 'btn sm', 'Download'); a.href = `/api/tiktok/video/${v.id}.mp4?download`; a.download = v.id + '.mp4'; acts.append(a); } else if (v.status === 'ready' || v.status === 'posted') acts.append(el('small', 'mu', 'Video is on your laptop'));
+    if (v.caption) btn('Copy caption', async () => { try { await navigator.clipboard.writeText(v.caption); toast('Caption copied'); } catch (e) { toast(v.caption); } });
+    if (!data.readOnly) { if (v.status === 'ready') btn('I posted it', () => save({ video: { id: v.id, status: 'posted' } }, 'Marked as posted')); if (v.status === 'posted') btn('Not posted', () => save({ video: { id: v.id, status: 'ready' } }, 'Moved back to ready')); }
+    return li;
+  }
+  function card(c) {
+    const vids = data.videos.filter((v) => v.channel === c.id), n = (s) => vids.filter((v) => v.status === s).length, d = el('article', 'panel tkCard' + (open === c.id ? ' open' : '')); d.style.setProperty('--c', c.color);
+    const h = el('button', 'tkHead'); h.setAttribute('aria-expanded', open === c.id); const t = el('span'); t.append(el('b', '', c.niche), el('small', '', c.handle ? '@' + c.handle : 'Account name not chosen yet')); h.append(t, el('em', 'st-' + c.state, STATE[c.state])); h.onclick = () => { open = open === c.id ? null : c.id; draw(); };
+    d.append(h, el('p', 'mu', c.about)); for (const g of GOALS) d.append(goal(c, g));
+    const counts = el('div', 'tkCounts'); for (const s of ['making', 'ready', 'posted']) { const q = el('span'); q.append(el('b', '', n(s)), ' ' + LABEL[s].toLowerCase()); counts.append(q); } d.append(counts);
+    if (open === c.id) {
+      const ul = el('ul', 'tkVideos'), order = { ready: 0, making: 1, idea: 2, posted: 3 }; vids.sort((a, b) => order[a.status] - order[b.status]).forEach((v) => ul.append(video(v))); d.append(el('h3', '', 'Videos'), vids.length ? ul : el('p', 'mu', 'No videos yet.'), el('p', 'mu', 'Narrator: ' + c.voice));
+      if (data.readOnly) d.append(el('p', 'mu', 'Edit account names and numbers in M.A.R.C on your laptop.')); else {
+        const f = el('form', 'tkForm'), field = (k, label, type) => { const l = el('label', '', label), i = el('input'); i.name = k; i.type = type; i.value = c[k] || (type === 'number' ? 0 : ''); if (type === 'number') { i.min = 0; i.inputMode = 'numeric'; } else { i.autocapitalize = 'off'; i.placeholder = 'name without the @'; } l.append(i); f.append(l); };
+        field('handle', 'Account name', 'text'); field('followers', 'Followers', 'number'); field('views30', 'Views, last 30 days', 'number'); f.append(el('button', 'btn ok', 'Save')); f.onsubmit = (e) => { e.preventDefault(); const q = new FormData(f); save({ channel: { id: c.id, handle: q.get('handle').trim().replace(/^@/, ''), followers: +q.get('followers'), views30: +q.get('views30') } }, c.niche + ' saved'); }; d.append(el('h3', '', 'Account'), f);
+      }
+    }
+    return d;
+  }
+  function play(v) { const b = $('tkPlayer'); b.querySelector('video').src = `/api/tiktok/video/${v.id}.mp4`; b.querySelector('h2').textContent = v.title + (v.part ? ` · Part ${v.part}` : ''); b.showModal(); b.querySelector('video').play().catch(() => {}); }
+  function draw() {
+    root.textContent = ''; const head = el('div', 'panel tkTop'), ready = data.videos.filter((v) => v.status === 'ready').length, total = data.channels.reduce((s, c) => s + Number(c.followers || 0), 0), t = el('div'); t.append(el('h1', '', 'TikTok studio'), el('p', 'mu', `${data.channels.length} accounts · ${num(total)} followers · ${ready} video${ready === 1 ? '' : 's'} ready to post`)); head.append(t);
+    const grid = el('div', 'tkGrid'); data.channels.forEach((c) => grid.append(card(c))); root.append(head, grid, el('p', 'mu', 'Each account can apply for TikTok Creator Rewards at 10,000 followers and 100,000 views in 30 days.'));
+    const nav = $('tkReady'); if (nav) nav.textContent = ready;
+  }
+  async function load() { try { data = await api('/api/tiktok'); draw(); } catch (e) { root.textContent = ''; root.append(el('div', 'panel', 'Your TikTok accounts show here when M.A.R.C is open on your laptop.')); } }
+  const box = el('dialog'); box.id = 'tkPlayer'; const vid = el('video'), x = el('button', 'btn', 'Close'); vid.controls = true; vid.playsInline = true; box.append(el('h2'), vid, x); document.body.append(box); x.onclick = () => box.close(); box.addEventListener('close', () => { vid.pause(); vid.removeAttribute('src'); vid.load(); });
+  document.querySelector('.nav[data-view="tiktok"]').addEventListener('click', load); load();
+})();

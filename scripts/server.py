@@ -5,6 +5,7 @@ Phone access goes through `tailscale serve` (HTTPS, your own tailnet devices onl
   python scripts/server.py            # then open http://127.0.0.1:8765/MARC/
 """
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -196,6 +197,36 @@ class Handler(SimpleHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         return json.loads(self.rfile.read(n) or b"{}")
 
+    def _video(self, file, download):
+        """Send a finished video, in pieces when asked (iPhones refuse to play video without this)."""
+        if not file.exists():
+            return self.send_error(404)
+        size, start, end = file.stat().st_size, 0, None
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range") or "")
+        if m and (m[1] or m[2]):
+            start, end = (int(m[1]), int(m[2]) if m[2] else None) if m[1] else (max(0, size - int(m[2])), None)
+            if start >= size:
+                return self.send_error(416)
+        last = min(size - 1, size - 1 if end is None else end)
+        self.send_response(206 if m else 200)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(last - start + 1))
+        if m:
+            self.send_header("Content-Range", f"bytes {start}-{last}/{size}")
+        if download:
+            self.send_header("Content-Disposition", f'attachment; filename="{file.name}"')
+        self.end_headers()
+        try:
+            with open(file, "rb") as f:
+                f.seek(start)
+                left = last - start + 1
+                while left > 0 and (chunk := f.read(min(262144, left))):
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+        except (ConnectionError, OSError):
+            pass  # the player moved on
+
     def do_GET(self):
         path = unquote(urlparse(self.path).path)
         if path == "/api/status":
@@ -207,6 +238,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(jobs_view())
         if path == "/api/agents":
             return self._json(agents_view())
+        if path == "/api/tiktok":
+            return self._json(tiktok_view())
+        m = re.fullmatch(r"/api/tiktok/video/([\w-]+)\.mp4", path)
+        if m:
+            return self._video(TIKTOK / "out" / f"{m[1]}.mp4", "download" in self.path)
         if path == "/api/todos":
             return self._json(jobs.load_json(TODOS, {"items": []}))
         if path == "/api/ecosystem":
@@ -249,6 +285,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"task": start_voice(data["text"], data.get("session"))})
             if path == "/api/todos":
                 return self._json(todos_update(data))
+            if path == "/api/tiktok/update":
+                return self._json(tiktok_update(data))
             if path == "/api/ecosystem/update":
                 return self._json(eco_update(data))
             if path == "/api/invest/decide":
@@ -354,6 +392,31 @@ def eco_view():
 
 
 TODOS = ROOT / "private" / "todos.json"
+TIKTOK = ROOT / "private" / "tiktok"
+
+
+def tiktok_view():
+    """Accounts and videos for the TikTok view; says which videos are finished files on this laptop."""
+    d = jobs.load_json(TIKTOK / "channels.json", {"channels": [], "videos": []})
+    for v in d["videos"]:
+        v["file"] = (TIKTOK / "out" / f"{v['id']}.mp4").exists() and v["status"] in ("ready", "posted")
+    return d
+
+
+def tiktok_update(data):
+    d = jobs.load_json(TIKTOK / "channels.json", {"channels": [], "videos": []})
+    for kind, rows in (("channel", d["channels"]), ("video", d["videos"])):
+        if kind in data:
+            row = next(r for r in rows if r["id"] == data[kind]["id"])
+            for k, v in data[kind].items():
+                if k in ("followers", "views30", "views"):
+                    row[k] = max(0, int(v))
+                elif k in ("handle", "url"):
+                    row[k] = str(v)[:200]
+                elif k == "status" and v in ("idea", "making", "ready", "posted"):
+                    row[k] = v
+    jobs.save_json(TIKTOK / "channels.json", d)
+    return tiktok_view()
 
 
 def todos_update(data):

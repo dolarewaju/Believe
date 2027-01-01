@@ -95,6 +95,7 @@
       for (const f of ['status', 'goals', 'plans', 'notes', 'mission', 'wake']) if (f in body) up[f] = body[f];
       await within((await db()).doc('sectors/' + body.id).update(up), 15000, 'Saving'); return { ok: true };
     }
+    if (path === '/api/tiktok') { const t = await one('marc/tiktok'); if (!t) throw new Error('No accounts copied here yet'); return { ...t, readOnly: true }; }
     if (path === '/api/todos') {
       const items = ((await one('marc/todos')) || {}).items || []; if (!body) return { items };
       const have = new Map(items.map((t) => [t.id, t])); for (const t of body.items) if (!have.has(t.id) || t.updated >= have.get(t.id).updated) have.set(t.id, t);

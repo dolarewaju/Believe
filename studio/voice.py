@@ -104,7 +104,10 @@ if __name__ == "__main__":
             print(v, "ok", flush=True)
     else:
         speed, out = float(sys.argv[4]) if len(sys.argv) > 4 else 0.9, {}
+        only = {int(n) for n in sys.argv[5].split(",")} if len(sys.argv) > 5 else set(range(len(text)))  # re-record just some lines
         for i, t in enumerate(text):
+            if i not in only:
+                continue
             x, sr = perform(t, voice) if voice in CAST else say(t, voice, speed)
             x = trim(x, sr) if voice in CAST else x
             save(WORK / "voice" / ep / f"{i}.wav", x, sr)
