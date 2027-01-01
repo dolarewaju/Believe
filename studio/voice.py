@@ -26,6 +26,12 @@ def spoken(text):  # say times and codes the way a person would
     return re.sub(r"\b(\d{1,2}):(\d{2})\b", lambda m: f"{'zero one two three four five six seven eight nine ten eleven twelve'.split()[int(m[1])]} {({'00': 'o clock', '15': 'fifteen', '30': 'thirty', '40': 'forty', '45': 'forty five'}).get(m[2], m[2])}", text)
 
 
+def sounds(k, text, lang):
+    """Phonemes for a line. A choice letter ("Comment A or B") is said as the letter: alone, "A" is read as the word "a"."""
+    bits = re.split(r"\b(A)(?= or B\b)", spoken(text))
+    return " ".join("ˈeɪ" if b == "A" else k.tokenizer.phonemize(b.strip(), lang) for b in bits if b.strip())
+
+
 def trim(x, sr):
     loud = np.flatnonzero(np.abs(x) > 0.012)
     return x[max(0, loud[0] - int(sr * 0.03)):loud[-1] + int(sr * 0.12)] if len(loud) else x
@@ -85,7 +91,8 @@ if __name__ == "__main__":
     def perform(t, name):
         mixin, pitch, speed = CAST[name]
         style = sum(k.get_voice_style(v) * w for v, w in mixin.items())
-        x, sr = k.create(spoken(t), voice=style.astype(np.float32), speed=speed, lang="en-gb" if next(iter(mixin))[0] == "b" else "en-us")
+        lang = "en-gb" if next(iter(mixin))[0] == "b" else "en-us"
+        x, sr = k.create(sounds(k, t, lang), voice=style.astype(np.float32), speed=speed, lang=lang, is_phonemes=True)
         return master(trim(x, sr), sr, pitch), sr
 
     if cmd == "cast":  # audition over the episode's own atmosphere
