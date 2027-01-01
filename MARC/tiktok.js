@@ -10,10 +10,26 @@
   function goal(c, [key, name, target]) {
     const d = el('div', 'tkGoal'), top = el('div'), v = Number(c[key] || 0), bar = el('div', 'pbar'), fill = el('i'); top.append(el('span', '', name), el('b', '', `${num(v)} of ${num(target)}`)); fill.style.width = Math.min(100, v / target * 100) + '%'; fill.style.background = c.color; bar.append(fill); d.append(top, bar); return d;
   }
+  // Phones: fetch the video, then a second tap opens the share sheet with "Save Video" (the browser only allows that straight after a tap).
+  const SHARES = matchMedia('(pointer: coarse)').matches && !!navigator.canShare?.({ files: [new File(['x'], 'x.mp4', { type: 'video/mp4' })] });
+  function saver(v) {
+    const b = el('button', 'btn sm', 'Save to phone'); let file = null;
+    b.onclick = async () => {
+      if (file) { try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') toast('Could not open the save menu. Try again.'); } return; }
+      b.disabled = true;
+      try {
+        const r = await fetch(`/api/tiktok/video/${v.id}.mp4`); if (!r.ok) throw new Error('video not found'); const total = +r.headers.get('Content-Length'), rd = r.body.getReader(), parts = []; let got = 0;
+        for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; b.textContent = total ? `Getting it… ${Math.round(got / total * 100)}%` : 'Getting it…'; }
+        if (total && got !== total) throw new Error('the connection dropped'); file = new File(parts, v.id + '.mp4', { type: 'video/mp4' }); b.textContent = 'Tap, then Save Video'; b.classList.add('ok');
+      } catch (e) { b.textContent = 'Save to phone'; toast('Could not get the video: ' + e.message); }
+      b.disabled = false;
+    };
+    return b;
+  }
   function video(v) {
     const li = el('li'), info = el('div', 'tkInfo'), acts = el('div', 'tkActs'); info.append(el('b', '', v.title + (v.part ? ` · Part ${v.part}` : '')), el('small', 'mu', [v.length, v.note, v.url ? `${num(v.views)} views` : ''].filter(Boolean).join(' · '))); li.append(el('span', 'tkPill s-' + v.status, LABEL[v.status]), info, acts);
     const btn = (t, fn, cls = '') => { const b = el('button', 'btn sm ' + cls, t); b.onclick = fn; acts.append(b); };
-    if (v.file) { btn('Watch', () => play(v), 'ok'); const a = el('a', 'btn sm', 'Download'); a.href = `/api/tiktok/video/${v.id}.mp4?download`; a.download = v.id + '.mp4'; acts.append(a); } else if (v.status === 'ready' || v.status === 'posted') acts.append(el('small', 'mu', 'Video is on your laptop'));
+    if (v.file) { btn('Watch', () => play(v), 'ok'); if (SHARES) acts.append(saver(v)); else { const a = el('a', 'btn sm', 'Download'); a.href = `/api/tiktok/video/${v.id}.mp4?download`; a.download = v.id + '.mp4'; acts.append(a); } } else if (v.status === 'ready' || v.status === 'posted') acts.append(el('small', 'mu', 'Video is on your laptop'));
     if (v.caption) btn('Copy caption', async () => { try { await navigator.clipboard.writeText(v.caption); toast('Caption copied'); } catch (e) { toast(v.caption); } });
     if (!data.readOnly) { if (v.status === 'ready') btn('I posted it', () => save({ video: { id: v.id, status: 'posted' } }, 'Marked as posted')); if (v.status === 'posted') btn('Not posted', () => save({ video: { id: v.id, status: 'ready' } }, 'Moved back to ready')); }
     return li;
