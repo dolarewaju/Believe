@@ -42,9 +42,11 @@
     try { mine = (await api('/api/todos', { items })).items; draw(); return true; } catch (e) { mine = before; draw(); toast('Could not save: ' + e.message); return false; }
   }
   async function load() {
+    const got = api('/api/todos').then((r) => ({ r }), (e) => ({ e })); // ask first, before the heavier data
     await READY; if (!LOCAL) return;
     const h = new Date().getHours(); $('morningHi').textContent = h < 12 ? 'GOOD MORNING' : h < 18 ? 'GOOD AFTERNOON' : 'GOOD EVENING'; $('morningBar').style.display = 'block';
-    try { mine = (await api('/api/todos')).items; loaded = true; } catch (e) { if (!loaded) toast('Your checklist could not load: ' + e.message); }
+    const { r, e } = await got; if (r) { mine = r.items; loaded = true; } else if (!loaded) toast('Your checklist could not load: ' + e.message);
+    draw();
     try { reviews = (await api('/api/invest')).cards.filter((c) => c.status === 'new').length; } catch (e) { reviews = 0; }
     draw();
   }
