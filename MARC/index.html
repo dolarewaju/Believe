@@ -400,6 +400,26 @@ body.v-listening .talk{border-color:var(--green);box-shadow:0 0 22px rgba(52,211
 @media (max-width:1000px){.eco-wrap.focus{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){#eco *{animation:none!important;transition:none!important}#eco .z{opacity:1}}
 
+/* ---------- greeting, checklist, prayer ---------- */
+#morningBar{margin-bottom:12px;padding:0;border-color:var(--green)}
+#greetToggle{width:100%;min-height:48px;display:flex;align-items:center;gap:12px;padding:10px 14px;text-align:left;position:relative;z-index:1}
+#morningHi{font:700 12px var(--display);letter-spacing:.1em;color:var(--green)}
+#greetCount{margin-left:auto;font-size:13px;color:var(--amber)}#greetCount.clear{color:var(--green)}
+#greetToggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .2s}#greetToggle[aria-expanded=true] svg{transform:rotate(180deg)}
+#todoPanel{padding:2px 14px 14px;position:relative;z-index:1}
+#todoPanel h3{font:600 14px var(--ui);margin:10px 0 4px}#todoMissingWrap{margin-top:18px}
+#todoPanel ul{list-style:none;margin:0;padding:0}#todoPanel li{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+#todoPanel label{flex:1;min-width:0;display:flex;gap:12px;align-items:center;min-height:44px;padding:6px 0;cursor:pointer;font-size:14.5px;line-height:1.4}#todoPanel label span{min-width:0;overflow-wrap:anywhere}
+#todoPanel input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--green)}#todoPanel .done span{text-decoration:line-through;color:var(--muted)}
+.todoX{width:44px;height:44px;flex:none;color:var(--muted);font-size:20px}.todoX:hover{color:var(--red)}
+.todoGo{width:100%;min-height:44px;padding:8px 0;display:flex;gap:12px;align-items:center;justify-content:space-between;text-align:left;font-size:14.5px;line-height:1.4}.todoGo small{color:var(--cyan-soft);font-size:13px;flex:none;max-width:45%}
+#todoForm{display:flex;gap:8px;margin-top:12px}#todoNew{flex:1;min-width:0;min-height:44px;background:rgba(3,11,23,.7);border:1px solid var(--line-strong);border-radius:8px;color:var(--text);font:16px var(--ui);padding:8px 12px}
+#prayBox{margin:auto;width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:30px 26px 24px;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:#0c1626;color:var(--text);text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+#prayBox::backdrop{background:rgba(3,8,18,.78);backdrop-filter:blur(6px)}
+#prayBox h2{font:600 22px var(--ui);margin:0}#prayBox .prayDay{color:var(--muted);font-size:13.5px;margin:8px 0 18px}
+#prayBox blockquote{font:400 20px/1.55 Georgia,'Times New Roman',serif;margin:0;text-wrap:pretty}#prayRef{color:#e6c88f;font-size:14.5px;margin:14px 0 26px}
+#prayBox div{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}#prayBox .btn{min-height:44px;padding:10px 20px;font-size:14.5px}
+
 /* placeholders */
 .ph-view{place-items:center;min-height:500px;text-align:center}
 .ph-view p{color:var(--muted);max-width:420px;margin-top:8px}
@@ -492,13 +512,18 @@ body.v-listening .talk{border-color:var(--green);box-shadow:0 0 22px rgba(52,211
 
 <!-- ================= MAIN ================= -->
 <main>
-<div class="panel" id="morningBar" style="display:none;margin-bottom:12px;border-color:var(--green)">
-  <div class="bar" style="justify-content:space-between">
-    <div><b style="font:700 12px var(--display);letter-spacing:.1em;color:var(--green)" id="morningHi">GOOD MORNING</b>
-    </div>
-    <div class="acts"><button class="btn sm" id="morningSkip" aria-label="Hide greeting">×</button></div>
+<div class="panel" id="morningBar" style="display:none">
+  <button id="greetToggle" aria-expanded="false" aria-controls="todoPanel"><b id="morningHi">GOOD MORNING</b><span id="greetCount">Loading…</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  <div id="todoPanel" hidden>
+    <h3>My checklist</h3>
+    <ul id="todoMine"></ul>
+    <p class="mu" id="todoEmpty">Loading your checklist…</p>
+    <form id="todoForm"><input id="todoNew" maxlength="300" placeholder="Add something to do" aria-label="Add something to do" autocomplete="off"><button class="btn ok">Add</button></form>
+    <div id="todoMissingWrap" hidden><h3>Missing info</h3><ul id="todoMissing"></ul></div>
   </div>
 </div>
+<dialog id="prayBox" aria-labelledby="prayTitle"><h2 id="prayTitle">Take a moment to pray</h2><p class="prayDay">Verse of the day</p><blockquote id="prayText"></blockquote><p id="prayRef"></p>
+  <div><button class="btn ok" id="prayDone">I've prayed</button><button class="btn" id="prayLater">Remind me later</button></div></dialog>
 <div class="panel" id="onlineBanner" style="display:none;margin-bottom:12px;border-color:var(--cyan)">
   <div class="bar" style="justify-content:space-between">
     <div><b style="font:700 12px var(--display);letter-spacing:.1em;color:var(--cyan-soft)">ONLINE PREVIEW</b>
@@ -1079,7 +1104,7 @@ vEl('newChat').addEventListener('click',()=>{V.session=null;store.set('marcSessi
 const todayKey=()=>new Date().toLocaleDateString('en-CA');
 async function speakBriefing(){
   if(!LOCAL)return toast('Open M.A.R.C on your laptop for your briefing.');
-  const {text}=await api('/api/briefing');vLog('marc',text);speak(text);store.set('marcBriefDay',todayKey());vEl('morningBar').style.display='none';
+  const {text}=await api('/api/briefing');vLog('marc',text);speak(text);
 }
 async function openNext(){
   await loadJobs();const next=JOBS.filter(j=>j.status==='approved').sort((a,b)=>(b.score||0)-(a.score||0))[0];
@@ -1121,10 +1146,8 @@ document.addEventListener('visibilitychange',()=>document.hidden?wakeStop():wake
 const _listen=listen;listen=function(){wakeStop();_listen();};
 wakeBtnUpdate();
 
-// ---- morning briefing banner (browsers only allow speech after a click) ----
-vEl('morningSkip').addEventListener('click',()=>{store.set('marcBriefDay',todayKey());vEl('morningBar').style.display='none';});
-READY.then(()=>{vState(LOCAL?'idle':'offline');
-  if(LOCAL&&store.get('marcBriefDay')!==todayKey()){const h=new Date().getHours();vEl('morningHi').textContent=h<12?'GOOD MORNING':h<18?'GOOD AFTERNOON':'GOOD EVENING';vEl('morningBar').style.display='block';}});
+READY.then(()=>vState(LOCAL?'idle':'offline'));
+// greeting, checklist and prayer popup: daily.js
 
 // ================= AGENTS =================
 const AICON={search:'M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-3.5-3.5',doc:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5',check:'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9',globe:'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',chart:'M3 17l6-6 4 4 8-8M15 7h6v6',eye:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6',mic:'M9 3h6v11H9zM5 11a7 7 0 0 0 14 0M12 18v3'};
@@ -1653,7 +1676,6 @@ function ecoFit(){if(!document.getElementById('eco').classList.contains('on'))re
 addEventListener('resize',ecoFit);
 // refit whenever the island's width changes (opening/closing a sector, sidebar, window)
 if(window.ResizeObserver){let lastW=0;new ResizeObserver(es=>{const w=Math.round(es[0].contentRect.width);if(w!==lastW){lastW=w;ecoFit();}}).observe(document.querySelector('#eco .island'));}
-document.getElementById('morningSkip').addEventListener('click',()=>setTimeout(ecoFit,0));
 document.querySelector('.nav[data-view="eco"]').addEventListener('click',()=>setTimeout(ecoFit,0));
 addEventListener('keydown',e=>{if(e.key==='Escape'&&ECO_FOCUS&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))ecoClose();});
 
@@ -1672,6 +1694,8 @@ document.querySelector('.nav[data-view="eco"]').addEventListener('click',()=>set
 if(location.hash){const b=document.querySelector(`.nav[data-view="${location.hash.slice(1)}"]`);if(b)b.click();}
 document.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click',()=>document.querySelector(`.nav[data-view="${b.dataset.goto}"]`).click()));
 </script>
+<script src="verses.js"></script>
+<script src="daily.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module" src="island3d.js"></script>
 </body>

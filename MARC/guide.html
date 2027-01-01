@@ -47,6 +47,11 @@ code,kbd{background:rgba(34,211,238,.1);border:1px solid var(--line);border-radi
 <li>Bookmark the page (<kbd>Ctrl</kbd>+<kbd>D</kbd>): <code>http://127.0.0.1:8765/MARC/</code></li>
 <li>After restarting your laptop, double-click the icon once to start M.A.R.C again.</li>
 </ol>
+<h3>When you open it</h3>
+<ul>
+<li><b>Prayer reminder:</b> every time you open M.A.R.C (or come back after ten minutes away) a popup reminds you to pray, with a verse of the day. <b>Remind me later</b> brings it back in an hour if M.A.R.C is still open. Verses are from the World English Bible, British Edition (public domain), stored in <code>MARC\verses.js</code>.</li>
+<li><b>Checklist:</b> click the greeting to open it. <b>My checklist</b> is yours to add to, tick off and remove. <b>Missing info</b> is worked out for you (targets not set, research cards waiting, the month-end check-in). Click one to go straight there; it disappears once it's filled in.</li>
+</ul>
 <h3>On your phone, even when the laptop is off</h3>
 <p>Malonians and the Command Centre also live as a private page on your Claude account. Open your M.A.R.C artifact link (also listed under Artifacts on claude.ai) while signed in to Claude, and add it to your home screen from Safari's Share menu if you like. Only you can open it.</p>
 <ul>
@@ -118,7 +123,7 @@ code,kbd{background:rgba(34,211,238,.1);border:1px solid var(--line);border-radi
 <li>By voice, M.A.R.C can read your data, change job statuses, decide research cards, read alert emails and research. It can't submit applications, place trades, send emails, edit files or use GitHub.</li>
 <li>Your spoken audio goes to Google for transcription in Chrome. Each request uses your Claude Pro allowance. <b>New</b> starts a fresh conversation.</li>
 <li><b>"Hey MARC"</b> (switch under the mic, off by default): say "Hey MARC, …" without clicking. While it's on, Chrome sends what the mic hears to Google, and it only listens while the M.A.R.C tab is open and visible.</li>
-<li><b>Briefing:</b> say "briefing" or click <b>Executive Briefing</b> to hear a round-up of your 2027 sectors (agents awake, savings against target, wake dates, targets still to set, research cards). It's built on your laptop: instant and free of Claude usage. The greeting at the top of the page just says hello; click × to hide it for the day.</li>
+<li><b>Briefing:</b> say "briefing" or click <b>Executive Briefing</b> to hear a round-up of your 2027 sectors (agents awake, savings against target, wake dates, targets still to set, research cards). It's built on your laptop: instant and free of Claude usage. The greeting at the top of the page opens your checklist.</li>
 <li><b>"Open the next application":</b> shows your top approved role with buttons to open it, download the CV, copy the note and mark it applied. To have the form filled in, say "start applying" in a Claude session. You still click Submit.</li>
 <li>After an update, double-click <b>Restart M.A.R.C</b> on your desktop.</li>
 </ul></section>
@@ -179,7 +184,7 @@ code,kbd{background:rgba(34,211,238,.1);border:1px solid var(--line);border-radi
 
 <section id="safe"><h2>7. Keeping your data safe</h2>
 <ul>
-<li>Everything personal lives in <code>private\</code>: your CV, profile, jobs, research, and keys. <b>Git ignores that folder, so it never goes to GitHub</b>, even though your repo is public. The one thing copied elsewhere is the private online Malonians page: goals, Hevy summaries and the last Trading 212 figures, stored on your own Claude account.</li>
+<li>Everything personal lives in <code>private\</code>: your CV, profile, jobs, research, and keys. <b>Git ignores that folder, so it never goes to GitHub</b>, even though your repo is public. The one thing copied elsewhere is the private online Malonians page: goals, your checklist, Hevy summaries and the last Trading 212 figures, stored on your own Claude account.</li>
 <li><code>private\keys.env</code> holds your Trading 212 key. Never paste keys into chat, email or GitHub. If a key leaks, delete it in Trading 212 (Settings → API) and create a new <b>read-only</b> one.</li>
 <li>M.A.R.C's server only answers your own laptop (127.0.0.1). Other websites can't read or change your data.</li>
 <li>Back up <code>private\</code> now and then: copy it to a USB stick or a private cloud folder (not GitHub).</li>

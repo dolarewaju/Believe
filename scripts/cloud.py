@@ -2,7 +2,7 @@
 
   python scripts/cloud.py build            # make private/cloud/site/ (page files, no personal data)
   python scripts/cloud.py export           # first fill: write every document to private/cloud/out/
-  python scripts/cloud.py merge FILE       # two-way goal sync. FILE = the page's `sectors` collection as saved by db_list
+  python scripts/cloud.py merge SECTORS MARC  # two-way sync. The page's `sectors` and `marc` collections as saved by db_list
 
 merge: for each sector the newest edit wins. Newer online -> private/ecosystem.json. Newer here -> private/cloud/out/.
 Claude uploads what is in out/ (scheduled task marc-hevy-sync). Only goals, Hevy summaries and the Trading 212
@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ECO = ROOT / "private" / "ecosystem.json"
 T212 = ROOT / "private" / "invest" / "t212-account.json"
 HEVY = ROOT / "private" / "gym" / "hevy.json"
+TODOS = ROOT / "private" / "todos.json"
 CLOUD = ROOT / "private" / "cloud"
 OUT, SITE = CLOUD / "out", CLOUD / "site"
 FIELDS = ("name", "scene", "color", "status", "mission", "goals", "plans", "notes", "wake", "updated")
@@ -55,7 +56,7 @@ def build():
     s = s[:i] + '<script src="cloud-adapter.js"></script>\n' + s[i:]
     SITE.mkdir(parents=True, exist_ok=True)
     (SITE / "index.html").write_text(s, encoding="utf-8")
-    for f in ("island3d.js", "cloud-adapter.js"):
+    for f in ("island3d.js", "cloud-adapter.js", "daily.js", "verses.js"):
         shutil.copyfile(ROOT / "MARC" / f, SITE / f)
     return {"site": str(SITE), "files": sorted(p.name for p in SITE.iterdir())}
 
@@ -86,6 +87,8 @@ def export():
     t = load_json(T212, {})
     if t.get("latest"):
         files.append(_write("marc/t212", t))
+    if load_json(TODOS, {}).get("items"):
+        files.append(_write("marc/todos", load_json(TODOS, {})))
     return {"files": files}
 
 
@@ -105,7 +108,7 @@ def _records(text):
     return [r for r in rows if isinstance(r, dict) and r.get("id") and isinstance(r.get("data"), dict)]
 
 
-def merge(path):
+def merge(path, marc):
     rows = _records(Path(path).read_text(encoding="utf-8-sig"))
     if not rows:
         return {"error": "No sectors found in that file, so nothing was changed"}
@@ -127,8 +130,23 @@ def merge(path):
         shutil.copyfile(ECO, CLOUD / "ecosystem.before-sync.json")
         save_json(ECO, eco)
     t = load_json(T212, {})
-    t212 = _write("marc/t212", t) if t.get("latest") else None  # needs the current version added as ifVersion
-    return {"pulled": pulled, "push": files, "t212": t212}
+    online = {r["id"]: r for r in _records(Path(marc).read_text(encoding="utf-8-sig"))}
+    ver = lambda i: online.get(i, {}).get("version")
+    if t.get("latest") and t != online.get("t212", {}).get("data"):
+        files.append(_write("marc/t212", t, ver("t212")))
+    # checklist: item by item, newest edit wins
+    here, there = load_json(TODOS, {"items": []})["items"], online.get("todos", {}).get("data", {}).get("items", [])
+    best = {}
+    for i in here + there:
+        if i["id"] not in best or i["updated"] > best[i["id"]]["updated"]:
+            best[i["id"]] = i
+    items = sorted(best.values(), key=lambda i: i["created"])
+    if items != here:
+        save_json(TODOS, {"items": items})
+        pulled.append("checklist")
+    if items != there:
+        files.append(_write("marc/todos", {"items": items}, ver("todos")))
+    return {"pulled": pulled, "push": files}
 
 
 if __name__ == "__main__":
@@ -137,7 +155,7 @@ if __name__ == "__main__":
         print(json.dumps(build()))
     elif cmd == "export":
         print(json.dumps(export(), indent=1))
-    elif cmd == "merge" and len(sys.argv) > 2:
-        print(json.dumps(merge(sys.argv[2]), indent=1))
+    elif cmd == "merge" and len(sys.argv) > 3:
+        print(json.dumps(merge(sys.argv[2], sys.argv[3]), indent=1))
     else:
         print(__doc__)

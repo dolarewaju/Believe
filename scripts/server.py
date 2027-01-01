@@ -207,6 +207,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(jobs_view())
         if path == "/api/agents":
             return self._json(agents_view())
+        if path == "/api/todos":
+            return self._json(jobs.load_json(TODOS, {"items": []}))
         if path == "/api/ecosystem":
             return self._json(eco_view())
         if path == "/api/hevy":
@@ -245,6 +247,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(update(data))
             if path == "/api/voice":
                 return self._json({"task": start_voice(data["text"], data.get("session"))})
+            if path == "/api/todos":
+                return self._json(todos_update(data))
             if path == "/api/ecosystem/update":
                 return self._json(eco_update(data))
             if path == "/api/invest/decide":
@@ -347,6 +351,22 @@ def eco_view():
         s["state"] = state
         s["done"] = done
     return eco
+
+
+TODOS = ROOT / "private" / "todos.json"
+
+
+def todos_update(data):
+    """Merge checklist items by id; the newest edit wins. Removed items stay as deleted markers so a sync can't bring them back."""
+    have = {t["id"]: t for t in jobs.load_json(TODOS, {"items": []})["items"]}
+    for t in data["items"]:
+        item = {"id": str(t["id"])[:40], "text": str(t["text"])[:300], "done": bool(t.get("done")), "created": str(t["created"])[:30],
+                "updated": str(t["updated"])[:30], **({"deleted": True} if t.get("deleted") else {})}
+        if item["id"] not in have or item["updated"] >= have[item["id"]]["updated"]:
+            have[item["id"]] = item
+    out = {"items": sorted(have.values(), key=lambda t: t["created"])}
+    jobs.save_json(TODOS, out)
+    return out
 
 
 def eco_update(data):

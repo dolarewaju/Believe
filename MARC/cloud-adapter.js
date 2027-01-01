@@ -94,6 +94,12 @@
       for (const f of ['status', 'goals', 'plans', 'notes', 'mission', 'wake']) if (f in body) up[f] = body[f];
       await within((await db()).doc('sectors/' + body.id).update(up), 15000, 'Saving'); return { ok: true };
     }
+    if (path === '/api/todos') {
+      const items = ((await one('marc/todos')) || {}).items || []; if (!body) return { items };
+      const have = new Map(items.map((t) => [t.id, t])); for (const t of body.items) if (!have.has(t.id) || t.updated >= have.get(t.id).updated) have.set(t.id, t);
+      const out = { items: [...have.values()].sort((a, b) => a.created.localeCompare(b.created)) };
+      await within((await db()).doc('marc/todos').set(out), 15000, 'Saving'); return out;
+    }
     if (path === '/api/t212') {
       const t = await one('marc/t212'); if (!t || !t.latest) return { error: 'No Trading 212 figures copied yet' };
       return { ...t.latest, months: t.months || {}, cached: true, note: 'updates when your laptop is on' };
