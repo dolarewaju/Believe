@@ -31,6 +31,45 @@ def trim(x, sr):
     return x[max(0, loud[0] - int(sr * 0.03)):loud[-1] + int(sr * 0.12)] if len(loud) else x
 
 
+def master(x, sr, pitch=1.0, room=0.10):
+    """Make a dry computer voice sit like a recorded one: optional deeper pitch, warmth, gentle compression, a small room."""
+    if pitch != 1.0:  # played slower = deeper; the speech itself is generated faster to compensate
+        x = np.interp(np.arange(0, len(x) - 1, pitch), np.arange(len(x)), x)
+    f, X = np.fft.rfftfreq(len(x), 1 / sr), np.fft.rfft(x)
+    db = -30 * (f < 70) + 3.5 * np.exp(-((f - 170) / 110) ** 2) - 3 * np.exp(-((f - 420) / 200) ** 2) + 2 * np.exp(-((f - 3200) / 1300) ** 2) - 5 * np.exp(-((f - 7200) / 1500) ** 2) - 8 * (f > 10500)
+    x = np.fft.irfft(X * 10 ** (db / 20), len(x))
+    n = int(sr * 0.02)
+    env = np.sqrt(np.convolve(x ** 2, np.ones(n) / n, "same")) + 1e-4
+    x = x * np.clip((0.12 / np.maximum(env, 0.02)) ** 0.45, 0.5, 2.2)
+    t = np.arange(int(sr * 0.5)) / sr
+    ir = np.random.default_rng(1).standard_normal(len(t)) * np.exp(-t * 11) * (t > 0.012)
+    L = len(x) + len(ir)
+    wet = np.fft.irfft(np.fft.rfft(x, L) * np.fft.rfft(ir / np.sqrt((ir ** 2).sum()), L), L)
+    return np.tanh((np.pad(x, (0, len(ir))) + room * wet) * 1.6) / 1.6
+
+
+def bed(n, sr):
+    """Rain and a low hum, as in the video."""
+    w = np.random.default_rng(2).standard_normal(n)
+    f = np.fft.rfftfreq(n, 1 / sr)
+    r = np.fft.irfft(np.fft.rfft(w) * (np.exp(-((f - 2400) / 1900) ** 2) + 1.3 * np.exp(-((f - 250) / 220) ** 2)), n)
+    t = np.arange(n) / sr
+    return r / np.abs(r).max() * 0.10 + 0.035 * np.sin(2 * np.pi * 55 * t) + 0.02 * np.sin(2 * np.pi * 82.6 * t)
+
+
+# the narrators on offer: (voices to blend, pitch, speed)
+CAST = {
+    "Nicole-whisper-woman": ({"af_nicole": 1}, 1.0, 1.0),
+    "Heart-American-woman": ({"af_heart": 1}, 1.0, 0.97),
+    "Bella-American-woman": ({"af_bella": 1}, 1.0, 1.0),
+    "Lily-British-woman": ({"bf_lily": 1}, 1.0, 1.0),
+    "Fenrir-deep-American-man": ({"am_fenrir": 1}, 0.93, 1.05),
+    "Puck-American-man": ({"am_puck": 1}, 1.0, 1.0),
+    "Fable-British-man": ({"bm_fable": 1}, 1.0, 1.0),
+    "Blend-deep-British-man": ({"bm_george": 0.5, "bm_fable": 0.3, "am_fenrir": 0.2}, 0.93, 1.06),
+}
+
+
 def save(path, x, sr):
     path.parent.mkdir(parents=True, exist_ok=True)
     x = x / max(1e-6, np.abs(x).max()) * 0.85
@@ -43,7 +82,20 @@ if __name__ == "__main__":
     cmd, ep, voice = sys.argv[1:4]
     k, text = Kokoro(str(WORK / "model" / "kokoro-v1.0.int8.onnx"), str(WORK / "model" / "voices-v1.0.bin")), lines(ep)
     say = lambda t, v, s: (lambda r: (trim(r[0], r[1]), r[1]))(k.create(spoken(t), voice=v, speed=s, lang="en-gb" if v[0] == "b" else "en-us"))
-    if cmd == "samples":
+    def perform(t, name):
+        mixin, pitch, speed = CAST[name]
+        style = sum(k.get_voice_style(v) * w for v, w in mixin.items())
+        x, sr = k.create(spoken(t), voice=style.astype(np.float32), speed=speed, lang="en-gb" if next(iter(mixin))[0] == "b" else "en-us")
+        return master(trim(x, sr), sr, pitch), sr
+
+    if cmd == "cast":  # audition over the episode's own atmosphere
+        t = "Then the bell rang. Someone wanted to get off. But there was nobody else on the bus. I asked the driver who she was. He said, she used to sit where you sit."
+        for n, name in enumerate(CAST if voice == "all" else voice.split(","), 1):
+            x, sr = perform(t, name)
+            x = np.pad(x / np.abs(x).max() * 0.8, (int(sr * 0.4), int(sr * 0.5)))
+            save(WORK / "voice" / "samples2" / f"{n}-{name}.wav", x + bed(len(x), sr), sr)
+            print(name, f"{len(x) / sr:.1f}s", flush=True)
+    elif cmd == "samples":
         print(sorted(k.get_voices()))
         for v in voice.split(","):
             a, sr = say(text[0], v, 0.9)
