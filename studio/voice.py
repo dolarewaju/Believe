@@ -87,7 +87,7 @@ def save(path, x, sr):
 if __name__ == "__main__":
     cmd, ep, voice = sys.argv[1:4]
     k, text = Kokoro(str(WORK / "model" / "kokoro-v1.0.int8.onnx"), str(WORK / "model" / "voices-v1.0.bin")), lines(ep)
-    say = lambda t, v, s: (lambda r: (trim(r[0], r[1]), r[1]))(k.create(spoken(t), voice=v, speed=s, lang="en-gb" if v[0] == "b" else "en-us"))
+    say = lambda t, v, s: (lambda r: (trim(r[0], r[1]), r[1]))(k.create(sounds(k, t, "en-gb" if v[0] == "b" else "en-us"), voice=v, speed=s, lang="en-gb" if v[0] == "b" else "en-us", is_phonemes=True))
     def perform(t, name):
         mixin, pitch, speed = CAST[name]
         style = sum(k.get_voice_style(v) * w for v, w in mixin.items())

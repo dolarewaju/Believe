@@ -43,12 +43,13 @@ function caption(g, line, t) {
   rows.forEach((row, r) => { let x = W / 2 - 20 - (row.reduce((s, q) => s + q[1] + sp, -sp)) / 2; const y = 1330 + r * 88 + (1 - a) * 14; for (const [word, m, id] of row) { g.strokeStyle = 'rgba(0,0,0,.85)'; g.lineWidth = 14; g.strokeText(word, x, y); g.fillStyle = id === n ? '#ffd9a0' : '#f4f1ea'; g.fillText(word, x, y); x += m + sp; } }); g.restore();
 }
 /** When each word starts. With a recording, the text is cut at its punctuation and matched to the narrator's real pauses. */
-function cues(text, talk, buf) {
+function cues(text, talk, buf, cuts) { // cuts (optional, per line) = pauses measured by hand: [[words before it, pause starts, pause ends], ...]
   const words = text.split(' '), size = (x) => x.replace(/[^\w]/g, '').length + 1.6;
   const spread = (list, a, b) => { const sum = list.reduce((q, x) => q + size(x), 0); let acc = 0; return list.map((x) => { const q = a + (b - a) * acc / sum; acc += size(x); return q; }); };
   if (!buf) return spread(words, 0, talk);
   const d = buf.getChannelData(0), n = Math.round(buf.sampleRate * 0.02), e = []; for (let i = 0; i + n < d.length; i += n) { let q = 0; for (let k = i; k < i + n; k += 4) q += d[k] * d[k]; e.push(Math.sqrt(q * 4 / n)); }
   const lim = Math.max(...e) * 0.07, first = e.findIndex((x) => x > lim), last = e.findLastIndex((x) => x > lim), gaps = []; for (let i = first, a = -1; i <= last; i++) { if (e[i] <= lim) { if (a < 0) a = i; } else if (a >= 0) { if (i - a >= 7) gaps.push([a, i]); a = -1; } }
+  if (cuts) return [...cuts, [words.length, last * 0.02]].flatMap(([n, end], i) => spread(words.slice(i ? cuts[i - 1][0] : 0, n), i ? cuts[i - 1][2] : first * 0.02, end));
   for (const mark of [/[.,!?]$/, /[.!?]$/]) { // try every punctuation mark, then sentence ends only
     const parts = [[]]; words.forEach((w, i) => { parts.at(-1).push(w); if (mark.test(w) && i < words.length - 1) parts.push([]); }); if (gaps.length < parts.length - 1) continue;
     const cut = [...gaps].sort((a, b) => b[1] - b[0] - a[1] + a[0]).slice(0, parts.length - 1).sort((a, b) => a[0] - b[0]);
@@ -58,7 +59,7 @@ function cues(text, talk, buf) {
 }
 /** Turn lines into a timeline. voice = optional { id: AudioBuffer } of recorded narration. */
 export function timeline(ep, voice = {}) {
-  let t = ep.lead ?? 0.4; const lines = ep.lines.map((l, i) => { const talk = voice[i]?.duration ?? l.text.split(' ').length / 2.75 + (l.text.match(/[.!?]/g) || []).length * 0.18; const o = { ...l, i, start: t, talk, end: t + talk + (l.pause ?? 0.45), phrases: phrases(l.text), cue: cues(l.text, talk, voice[i]) }; t = o.end; return o; });
+  let t = ep.lead ?? 0.4; const lines = ep.lines.map((l, i) => { const talk = voice[i]?.duration ?? l.text.split(' ').length / 2.75 + (l.text.match(/[.!?]/g) || []).length * 0.18; const o = { ...l, i, start: t, talk, end: t + talk + (l.pause ?? 0.45), phrases: phrases(l.text), cue: cues(l.text, talk, voice[i], l.cuts) }; t = o.end; return o; });
   return { lines, length: t + (ep.tail ?? 1.2), at: (i) => lines[i].start, word: (i, w) => lines[i].start + lines[i].cue[lines[i].text.toLowerCase().split(' ').findIndex((x) => x.startsWith(w))] };
 }
 export function frame(g, ep, tl, f) {
