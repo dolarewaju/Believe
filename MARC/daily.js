@@ -21,7 +21,7 @@
   function missing() {
     if (!ECO || ECO.demo) return [];
     const out = [], add = (id, text, where, [pri, order], go) => { const own = mine.find((t) => t.id === key(id)); out.push({ id: key(id), text, where, pri: (own && own.pri) || pri, order, go }); };
-    for (const s of ECO.sectors) for (const g of s.goals) if (g.kind !== 'check' && !g.target) add(s.id + '/' + g.text, 'Set a target: ' + g.text, s.name, rate(s, g), () => openSector(s.id));
+    for (const s of ECO.sectors) for (const g of s.goals) if (g.kind !== 'check' && !g.target && !g.open) add(s.id + '/' + g.text, 'Set a target: ' + g.text, s.name, rate(s, g), () => openSector(s.id));
     const inv = ECO.sectors.find((s) => s.scene === 'invest');
     if (reviews) add('reviews', `Say yes or no to ${reviews} research card${reviews > 1 ? 's' : ''}`, 'Investments', [daysTo(inv && inv.wake) <= 14 ? 1 : 2, 3], () => document.querySelector('.nav[data-view="invest"]').click());
     const n = new Date(), last = new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate();

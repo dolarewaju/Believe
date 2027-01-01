@@ -355,6 +355,7 @@ body.v-listening .talk{border-color:var(--green);box-shadow:0 0 22px rgba(52,211
 .goal input[type=checkbox]{width:17px;height:17px;accent-color:var(--green)}
 .goal .nums2{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12.5px;color:var(--muted)}
 .goal .nums2 input{width:96px;background:rgba(3,11,23,.7);border:1px solid var(--line);border-radius:6px;color:var(--text);padding:5px 7px;font:13px var(--ui)}
+.goal .nums2{flex-wrap:wrap}.goal .gopen{min-height:32px;color:var(--text)}.goal .gopen input{width:17px;padding:0}
 .pbar{height:7px;border-radius:6px;background:rgba(56,189,248,.12);margin-top:8px;overflow:hidden}
 .pbar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));border-radius:6px}
 .eco-panel textarea{width:100%;min-height:80px;background:rgba(3,11,23,.7);border:1px solid var(--line);border-radius:8px;color:var(--text);font:13px/1.5 var(--ui);padding:9px}
@@ -1215,6 +1216,7 @@ const ecoSvg=document.getElementById('ecoSvg');
 const reduceMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ecoMoney=n=>'£'+Number(n||0).toLocaleString('en-GB');
 const ecoNum=(g,n)=>g.kind==='money'?ecoMoney(n):Number(n||0).toLocaleString('en-GB');
+const ecoAims=s=>s.goals.filter(g=>!(g.open&&!g.target)); // goals being tracked with no target don't count as done or not done
 const ecoDone=g=>g.kind==='check'?!!g.done:(g.target>0&&(g.current||0)>=g.target);
 const ecoAwake=s=>s.state!=='sleeping';
 
@@ -1473,7 +1475,7 @@ function ecoRender(){
       <polygon points="-110,0 0,55 0,73 -110,18" fill="#e9c46a"/><polygon points="110,0 0,55 0,73 110,18" fill="#d4a373"/>
       <polygon class="top" points="0,-55 110,0 0,55 -110,0" fill="${col}"/>${wl}${wr}
       <text class="face" transform="translate(-55 41) skewY(26.565)">${esc(s.name)}</text>
-      <text class="face st-t" transform="translate(55 41) skewY(-26.565)">${slabel(s.state)}${s.goals.length?` · ${s.goals.filter(ecoDone).length}/${s.goals.length}`:''}</text>
+      <text class="face st-t" transform="translate(55 41) skewY(-26.565)">${slabel(s.state)}${ecoAims(s).length?` · ${ecoAims(s).filter(ecoDone).length}/${ecoAims(s).length}`:''}</text>
       ${bush(-82,-2)}${ecoScene(s)}</g>`;}
   // off-duty agents: lounge games, pool, beach
   const placed=ecoAssign(S.filter(ecoAway).concat(RS.out)).sort((a,b)=>a.at[1]-b.at[1]);
@@ -1500,7 +1502,7 @@ function ecoRender(){
   const lb=ecoSvg.querySelector('.lobby');if(lb)lb.addEventListener('click',()=>ecoOpenLobby());
   ecoSvg.querySelectorAll('.res').forEach(r=>{r.addEventListener('click',e=>{e.stopPropagation();ecoOpenLobby();});r.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();ecoOpenLobby();}});});
   // header
-  const awake=S.filter(ecoAwake).length,off=S.filter(ecoAway).length,goals=S.flatMap(s=>s.goals),gd=goals.filter(ecoDone).length;
+  const awake=S.filter(ecoAwake).length,off=S.filter(ecoAway).length,goals=S.flatMap(ecoAims),gd=goals.filter(ecoDone).length;
   document.getElementById('ecoYear').textContent=ECO.year;
   document.getElementById('ecoCount').textContent=awake;
   document.getElementById('ecoSum').textContent=`${S.filter(s=>s.state==='working').length} working · ${off} off duty · ${S.length-awake} asleep · ${RESERVES.length} reserves (${RS.seated.length} in the lobby) · ${gd} of ${goals.length} goals done${ECO.demo?' · sample Malonians (your real goals stay on your laptop)':''}`;
@@ -1508,7 +1510,7 @@ function ecoRender(){
   document.querySelectorAll('#ecoChips .eco-chip').forEach(b=>b.addEventListener('click',()=>ecoOpen(b.dataset.id)));
   const look=s=>({shirt:s.sh||SHIRT[s.scene]||'#2a9d8f',skin:s.skin||SK,hair:s.hair||HAIR});
   window.ECO3D_STATE={year:ECO.year,
-    sectors:S.map(s=>({id:s.id,name:s.name,color:s.color,state:s.state,label:slabel(s.state),scene:s.scene,wake:s.wake,done:s.goals.filter(ecoDone).length,total:s.goals.length,shirt:SHIRT[s.scene]||'#2a9d8f'})),
+    sectors:S.map(s=>({id:s.id,name:s.name,color:s.color,state:s.state,label:slabel(s.state),scene:s.scene,wake:s.wake,done:ecoAims(s).filter(ecoDone).length,total:ecoAims(s).length,shirt:SHIRT[s.scene]||'#2a9d8f'})),
     placed:placed.map(o=>({id:o.s.id,reserve:!!o.s.reserve,act:o.act,i:o.i,look:look(o.s)})),
     seated:RS.seated.map((r,i)=>({id:r.id,i,look:look(r)})),walk:RS.walk.map(r=>({id:r.id,look:look(r)}))};
   if(window.Island3D&&Island3D.active)Island3D.sync(window.ECO3D_STATE);
@@ -1521,13 +1523,13 @@ const ESCOL={sleeping:'vi',planning:'am',working:'gr',celebrating:'cy',idle:'cy'
 function dashRender(){
   const S=ECO.sectors,set=(id,h)=>{const el=document.getElementById(id);if(el)el.innerHTML=h;};
   const dot=s=>`<span class="ico" style="background:${esc(s.color)}22;border-color:${esc(s.color)}66"><i style="width:10px;height:10px;border-radius:50%;background:${esc(s.color)}"></i></span>`;
-  set('dashSectors',S.map(s=>`<div class="row" style="cursor:pointer" data-sector="${esc(s.id)}">${dot(s)}<div class="grow"><b>${esc(s.name)}</b><small class="${ESCOL[s.state]||'mu'}" style="text-transform:capitalize">${slabel(s.state)}${s.goals.length?` · ${s.goals.filter(ecoDone).length}/${s.goals.length} goals`:''}</small></div></div>`).join(''));
+  set('dashSectors',S.map(s=>`<div class="row" style="cursor:pointer" data-sector="${esc(s.id)}">${dot(s)}<div class="grow"><b>${esc(s.name)}</b><small class="${ESCOL[s.state]||'mu'}" style="text-transform:capitalize">${slabel(s.state)}${ecoAims(s).length?` · ${ecoAims(s).filter(ecoDone).length}/${ecoAims(s).length} goals`:''}</small></div></div>`).join(''));
   set('agentsMini',S.map(s=>{const c=ESCOL[s.state]||'cy',say=(ecoAwake(s)?ECO_SAY[s.scene]:ECO_SLEEP[s.scene])||['Zzz…'];return `<div class="agent" style="cursor:pointer" data-sector="${esc(s.id)}">${dot(s)}<div style="min-width:0"><b>${esc(s.name)}</b><small class="${c}" style="text-transform:capitalize">${s.state}</small><small class="mu" style="display:block;font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">“${esc(say[0])}”</small></div></div>`;}).join(''));
   // intel feed
   const feed=[],sav=S.find(s=>s.id==='savings'),tot=sav&&sav.goals.find(g=>g.kind==='money');
   if(tot)feed.push([tot.target?`${ecoMoney(tot.current)} of ${ecoMoney(tot.target)} saved`:'Savings target not set yet','Savings & Budget',tot.target?'t-live':'t-warn',tot.target?Math.round((tot.current||0)/tot.target*100)+'%':'Set']);
   for(const s of S)if(s.state==='sleeping'&&s.wake)feed.push([`${s.name} wakes ${new Date(s.wake+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'})}`,'Sleeping agent','t-info','Wake']);
-  const unset=S.flatMap(s=>s.goals.filter(g=>g.kind!=='check'&&!g.target)).length;
+  const unset=S.flatMap(s=>s.goals.filter(g=>g.kind!=='check'&&!g.target&&!g.open)).length;
   if(unset)feed.push([`${unset} targets still to set`,'All sectors','t-warn','To do']);
   const plan=S.filter(s=>s.state==='planning');if(plan.length)feed.push([`${plan.map(s=>s.name).join(' and ')} in planning`,'Side income','t-tip','Plan']);
   feed.push(['Month-end check-in: savings and investments','You','t-info','Monthly']);
@@ -1538,7 +1540,7 @@ function dashRender(){
   const mon=new Date(now);mon.setDate(now.getDate()+((8-now.getDay())%7||7));mon.setHours(9,0,0,0);tl.push({t:mon,w:'Weekly investment research',who:'Auto'});
   set('timeline',tl.sort((a,b)=>a.t-b.t).slice(0,4).map(x=>`<div class="tli"><time>${x.t.toLocaleDateString('en-GB',{day:'numeric',month:'short'})}<br>${x.t.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</time><i class="${x.who==='You'?'am':''}"></i><b>${esc(x.w)}</b><span>${x.who}</span></div>`).join(''));
   // rings
-  const goals=S.flatMap(s=>s.goals),gd=goals.filter(ecoDone).length,aw=S.filter(ecoAwake).length,C=2*Math.PI*36;
+  const goals=S.flatMap(ecoAims),gd=goals.filter(ecoDone).length,aw=S.filter(ecoAwake).length,C=2*Math.PI*36;
   const vals=[[tot&&tot.target?(tot.current||0)/tot.target*100:0,tot?ecoMoney(tot.current).replace(/,000$/,'k'):'£0',tot&&tot.target?`Saved in ${ECO.year} (of ${ecoMoney(tot.target)})`:`Saved in ${ECO.year}`],[goals.length?gd/goals.length*100:0,`${gd}/${goals.length}`,'Goals done'],[aw/S.length*100,`${aw}/${S.length}`,'Agents awake']];
   document.querySelectorAll('#rings .ring').forEach((el,i)=>{const [p,v,l]=vals[i];el.querySelectorAll('circle')[1].setAttribute('stroke-dasharray',`${(C*Math.min(p,100)/100).toFixed(1)} ${C.toFixed(1)}`);el.querySelector('b').textContent=v;el.querySelector('p').textContent=l;});
 }
@@ -1580,8 +1582,8 @@ function ecoGoalHtml(g,i,ro){
   const cur=g.current||0,tg=g.target||0,pct=tg>0?Math.min(100,cur/tg*100):0,pre=g.kind==='money'?'£':'';
   const auto=g.auto?`data-auto="${esc(g.auto)}"`:'';
   return `<div class="goal" data-kind="${g.kind}" ${auto}><div class="gt">${txt}<b style="white-space:nowrap">${tg>0?`${ecoNum(g,cur)} / ${ecoNum(g,tg)}`:ecoNum(g,cur)}</b>${del}</div>
-    <div class="pbar"><i style="width:${pct}%"></i></div>
-    <div class="nums2">${pre}<input type="number" min="0" step="any" class="gcur" value="${cur}" ${g.auto?'disabled title="Filled in from Trading 212"':dis} aria-label="Current"> of ${pre}<input type="number" min="0" step="any" class="gtar" value="${tg}" ${dis} aria-label="Target">${tg>0?'':'<span>set a target</span>'}</div>${g.auto_note?`<small class="mu" style="display:block;margin-top:6px">↻ ${esc(g.auto_note)}</small>`:''}</div>`;}
+    ${tg>0||!g.open?`<div class="pbar"><i style="width:${pct}%"></i></div>`:''}
+    <div class="nums2">${pre}<input type="number" min="0" step="any" class="gcur" value="${cur}" ${g.auto?'disabled title="Filled in automatically"':dis} aria-label="Current"> of ${pre}<input type="number" min="0" step="any" class="gtar" value="${tg}" ${dis} aria-label="Target">${tg>0?'':`<label class="gopen"><input type="checkbox" ${g.open?'checked':''} ${dis}> No target, just track it</label>`}</div>${g.auto_note?`<small class="mu" style="display:block;margin-top:6px">↻ ${esc(g.auto_note)}</small>`:''}</div>`;}
 
 function ecoPanel(){
   const p=document.getElementById('ecoPanel'),s=ECO.sectors.find(x=>x.id===ECO_FOCUS);if(!s)return;
@@ -1605,7 +1607,7 @@ function ecoPanel(){
   if(s.id==='invest')t212Show(false);
   if(s.id==='gym')hevyShow(false);
   const collect=()=>[...p.querySelectorAll('#ecoGoals .goal')].map(el=>{const k=el.dataset.kind,text=el.querySelector('.gtext').value.trim()||'Goal';
-    return k==='check'?{text,kind:k,done:el.querySelector('input[type=checkbox]').checked}:Object.assign({text,kind:k,current:+el.querySelector('.gcur').value||0,target:+el.querySelector('.gtar').value||0},el.dataset.auto?{auto:el.dataset.auto}:{});});
+    return k==='check'?{text,kind:k,done:el.querySelector('input[type=checkbox]').checked}:Object.assign({text,kind:k,current:+el.querySelector('.gcur').value||0,target:+el.querySelector('.gtar').value||0},!+el.querySelector('.gtar').value&&el.querySelector('.gopen input')?.checked?{open:true}:{},el.dataset.auto?{auto:el.dataset.auto}:{});});
   p.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{s.goals=collect();s.goals.splice(+b.dataset.del,1);ecoPanel();});
   document.getElementById('ngAdd').onclick=()=>{const t=document.getElementById('ngText').value.trim();if(!t)return toast('Type the goal first');
     const k=document.getElementById('ngKind').value;s.goals=collect();s.goals.push(k==='check'?{text:t,kind:k,done:false}:{text:t,kind:k,current:0,target:0});ecoPanel();};

@@ -116,7 +116,7 @@ def briefing_text():
     planning = [s["name"] for s in sectors if s["state"] == "planning"]
     if planning:
         parts.append(" and ".join(planning) + (" is" if len(planning) == 1 else " are") + " in planning.")
-    unset = sum(1 for s in sectors for g in s.get("goals", []) if g.get("kind") != "check" and not g.get("target"))
+    unset = sum(1 for s in sectors for g in s.get("goals", []) if g.get("kind") != "check" and not g.get("target") and not g.get("open"))
     if unset:
         parts.append(f"{unset} targets still need setting.")
     cards = jobs.load_json(invest.CARDS, [])
@@ -343,7 +343,7 @@ def eco_view():
             state = "sleeping"
         elif wake and state == "sleeping":
             state = "planning"  # wake date has passed: the agent is up
-        goals = s.get("goals", [])
+        goals = [g for g in s.get("goals", []) if not (g.get("open") and not g.get("target"))]  # no target: tracked only
         done = sum(1 for g in goals if (g.get("kind") == "check" and g.get("done"))
                    or (g.get("kind") != "check" and g.get("target") and g.get("current", 0) >= g["target"]))
         if goals and done == len(goals):

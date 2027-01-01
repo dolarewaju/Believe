@@ -62,8 +62,9 @@
       }
       let st = s.status || 'planning';
       if (s.wake && today < s.wake) st = 'sleeping'; else if (s.wake && st === 'sleeping') st = 'planning';
-      const done = s.goals.filter((g) => (g.kind === 'check' ? g.done : g.target && (g.current || 0) >= g.target)).length;
-      if (s.goals.length && done === s.goals.length) st = 'celebrating';
+      const aims = s.goals.filter((g) => !(g.open && !g.target));
+      const done = aims.filter((g) => (g.kind === 'check' ? g.done : g.target && (g.current || 0) >= g.target)).length;
+      if (aims.length && done === aims.length) st = 'celebrating';
       s.state = st; s.done = done;
     }
     return { year, sectors };
