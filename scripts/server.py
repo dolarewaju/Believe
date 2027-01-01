@@ -243,7 +243,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(studio_view(path[5:]))
         m = re.fullmatch(r"/api/(tiktok|youtube)/video/([\w-]+)\.mp4", path)
         if m:
-            return self._video(STUDIOS[m[1]] / "out" / f"{m[2]}.mp4", "download" in self.path)
+            return self._video(studio_file(m[1], m[2]), "download" in self.path)
         if path == "/api/todos":
             return self._json(jobs.load_json(TODOS, {"items": []}))
         if path == "/api/ecosystem":
@@ -396,11 +396,32 @@ TODOS = ROOT / "private" / "todos.json"
 STUDIOS = {k: ROOT / "private" / k for k in ("tiktok", "youtube")}
 
 
+def studio_file(kind, vid):
+    """The finished MP4. YouTube Shorts are the TikTok videos, so those are used when YouTube has no file of its own."""
+    f = STUDIOS[kind] / "out" / f"{vid}.mp4"
+    return f if f.exists() or kind == "tiktok" else STUDIOS["tiktok"] / "out" / f.name
+
+
+def shorts_from_tiktok():
+    """Each video posted on TikTok joins the YouTube list once, as a Short ready to post."""
+    yt = jobs.load_json(STUDIOS["youtube"] / "channels.json", {"channels": [], "videos": []})
+    have, chans = {v["id"] for v in yt["videos"]}, {c["id"] for c in yt["channels"]}
+    new = [{**{k: v[k] for k in ("id", "channel", "title", "part", "length", "caption") if k in v}, "status": "ready", "note": "Short",
+            "caption": re.sub(r"#(\w*?)(?:tiktok|tok)\b", r"#\1shorts", v.get("caption", ""))}
+           for v in jobs.load_json(STUDIOS["tiktok"] / "channels.json", {"videos": []})["videos"]
+           if v["status"] == "posted" and v["id"] not in have and v["channel"] in chans]
+    if new:
+        yt["videos"] += new
+        jobs.save_json(STUDIOS["youtube"] / "channels.json", yt)
+
+
 def studio_view(kind):
     """Accounts and videos for the TikTok or YouTube view; says which videos are finished files on this laptop."""
+    if kind == "youtube":
+        shorts_from_tiktok()
     d = jobs.load_json(STUDIOS[kind] / "channels.json", {"channels": [], "videos": []})
     for v in d["videos"]:
-        v["file"] = (STUDIOS[kind] / "out" / f"{v['id']}.mp4").exists() and v["status"] in ("ready", "posted")
+        v["file"] = studio_file(kind, v["id"]).exists() and v["status"] in ("ready", "posted")
     return d
 
 
