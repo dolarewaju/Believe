@@ -105,7 +105,8 @@ if __name__ == "__main__":
     else:
         speed, out = float(sys.argv[4]) if len(sys.argv) > 4 else 0.9, {}
         for i, t in enumerate(text):
-            x, sr = say(t, voice, speed)
+            x, sr = perform(t, voice) if voice in CAST else say(t, voice, speed)
+            x = trim(x, sr) if voice in CAST else x
             save(WORK / "voice" / ep / f"{i}.wav", x, sr)
             out[i] = round(len(x) / sr, 2)
         print(json.dumps({"voice": voice, "lines": len(text), "seconds": round(sum(out.values()), 1), "each": out}))

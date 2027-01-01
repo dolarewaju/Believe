@@ -35,17 +35,31 @@ function finish(g, f) { // grain and vignette: the "film" on top of everything
 // ---- captions: short phrases, the spoken word lit, inside TikTok's safe area
 function phrases(text) { const w = text.split(' '), out = []; let cur = []; for (const x of w) { cur.push(x); if (/[.,!?]['’”]?$/.test(x) && cur.length > 1 || cur.length >= 5) { out.push(cur); cur = []; } } if (cur.length) { if (cur.length === 1 && out.length && out.at(-1).length < 6) out.at(-1).push(cur[0]); else out.push(cur); } return out; }
 function caption(g, line, t) {
-  const total = line.text.split(' ').length, per = line.talk / total, n = clamp(Math.floor(t / per), 0, total - 1); let i = 0, ph;
+  const n = Math.max(0, line.cue.findLastIndex((c) => c <= t + 0.03)); let i = 0, ph;
   for (ph of line.phrases) { if (n < i + ph.length) break; i += ph.length; }
   g.save(); g.font = '700 68px "Segoe UI", Arial, sans-serif'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   const rows = [[]], sp = 18; let w = 0; for (const [k, x] of ph.entries()) { const m = g.measureText(x).width; if (w + m > 800) { rows.push([]); w = 0; } rows.at(-1).push([x, m, i + k]); w += m + sp; }
-  const a = ease((t - i * per) / 0.14); g.globalAlpha = a;
+  const a = ease((t - line.cue[i] + 0.06) / 0.14); g.globalAlpha = a;
   rows.forEach((row, r) => { let x = W / 2 - 20 - (row.reduce((s, q) => s + q[1] + sp, -sp)) / 2; const y = 1330 + r * 88 + (1 - a) * 14; for (const [word, m, id] of row) { g.strokeStyle = 'rgba(0,0,0,.85)'; g.lineWidth = 14; g.strokeText(word, x, y); g.fillStyle = id === n ? '#ffd9a0' : '#f4f1ea'; g.fillText(word, x, y); x += m + sp; } }); g.restore();
 }
-/** Turn lines into a timeline. voice = optional { id: seconds } from recorded narration. */
+/** When each word starts. With a recording, the text is cut at its punctuation and matched to the narrator's real pauses. */
+function cues(text, talk, buf) {
+  const words = text.split(' '), size = (x) => x.replace(/[^\w]/g, '').length + 1.6;
+  const spread = (list, a, b) => { const sum = list.reduce((q, x) => q + size(x), 0); let acc = 0; return list.map((x) => { const q = a + (b - a) * acc / sum; acc += size(x); return q; }); };
+  if (!buf) return spread(words, 0, talk);
+  const d = buf.getChannelData(0), n = Math.round(buf.sampleRate * 0.02), e = []; for (let i = 0; i + n < d.length; i += n) { let q = 0; for (let k = i; k < i + n; k += 4) q += d[k] * d[k]; e.push(Math.sqrt(q * 4 / n)); }
+  const lim = Math.max(...e) * 0.07, first = e.findIndex((x) => x > lim), last = e.findLastIndex((x) => x > lim), gaps = []; for (let i = first, a = -1; i <= last; i++) { if (e[i] <= lim) { if (a < 0) a = i; } else if (a >= 0) { if (i - a >= 7) gaps.push([a, i]); a = -1; } }
+  for (const mark of [/[.,!?]$/, /[.!?]$/]) { // try every punctuation mark, then sentence ends only
+    const parts = [[]]; words.forEach((w, i) => { parts.at(-1).push(w); if (mark.test(w) && i < words.length - 1) parts.push([]); }); if (gaps.length < parts.length - 1) continue;
+    const cut = [...gaps].sort((a, b) => b[1] - b[0] - a[1] + a[0]).slice(0, parts.length - 1).sort((a, b) => a[0] - b[0]);
+    return parts.flatMap((w, i) => spread(w, (i ? cut[i - 1][1] : first) * 0.02, (i < cut.length ? cut[i][0] : last) * 0.02));
+  }
+  return spread(words, first * 0.02, last * 0.02);
+}
+/** Turn lines into a timeline. voice = optional { id: AudioBuffer } of recorded narration. */
 export function timeline(ep, voice = {}) {
-  let t = ep.lead ?? 0.4; const lines = ep.lines.map((l, i) => { const talk = voice[i] ?? l.text.split(' ').length / 2.75 + (l.text.match(/[.!?]/g) || []).length * 0.18; const o = { ...l, i, start: t, talk, end: t + talk + (l.pause ?? 0.45), phrases: phrases(l.text) }; t = o.end; return o; });
-  return { lines, length: t + (ep.tail ?? 1.2), at: (i) => lines[i].start };
+  let t = ep.lead ?? 0.4; const lines = ep.lines.map((l, i) => { const talk = voice[i]?.duration ?? l.text.split(' ').length / 2.75 + (l.text.match(/[.!?]/g) || []).length * 0.18; const o = { ...l, i, start: t, talk, end: t + talk + (l.pause ?? 0.45), phrases: phrases(l.text), cue: cues(l.text, talk, voice[i]) }; t = o.end; return o; });
+  return { lines, length: t + (ep.tail ?? 1.2), at: (i) => lines[i].start, word: (i, w) => lines[i].start + lines[i].cue[lines[i].text.toLowerCase().split(' ').findIndex((x) => x.startsWith(w))] };
 }
 export function frame(g, ep, tl, f) {
   const t = f / FPS; let l = tl.lines.findLast((x) => x.start <= t) || tl.lines[0];
@@ -61,15 +75,18 @@ export function frame(g, ep, tl, f) {
 export async function sound(ep, tl, voices = []) {
   const ac = new OfflineAudioContext(2, Math.ceil(tl.length * 44100), 44100), out = ac.createDynamicsCompressor(); out.connect(ac.destination);
   const noise = ac.createBuffer(1, 44100 * 4, 44100), d = noise.getChannelData(0), r = rng(3); for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1;
-  const ir = ac.createBuffer(2, 44100 * 2.6, 44100); for (const c of [0, 1]) { const q = ir.getChannelData(c); for (let i = 0; i < q.length; i++) q[i] = (r() * 2 - 1) * Math.pow(1 - i / q.length, 3.2); } const verb = ac.createConvolver(); verb.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.55; verb.connect(wet).connect(out);
+  const ir = ac.createBuffer(2, 44100 * 2.6, 44100); for (const c of [0, 1]) { const q = ir.getChannelData(c); for (let i = 0; i < q.length; i++) q[i] = (r() * 2 - 1) * Math.pow(1 - i / q.length, 3.2); } const verb = ac.createConvolver(); verb.buffer = ir; const wet = ac.createGain(); wet.gain.value = 0.55; verb.connect(wet);
   const gain = (pts, to = out) => { const g = ac.createGain(); g.gain.setValueAtTime(pts[0][1], 0); for (const [t, v] of pts) g.gain.linearRampToValueAtTime(v, Math.max(0, t)); g.connect(to); return g; };
+  // background sits on its own faders: both drop as soon as the narrator speaks and come back gently between lines
+  const fader = (low) => { const g = ac.createGain(); g.gain.value = 1; tl.lines.forEach((l, i) => { if (!voices[i]) return; const a = Math.max(0, l.start - 0.3), next = tl.lines[i + 1]; g.gain.setTargetAtTime(low, a, 0.09); if (!next || next.start - l.start - l.talk > 0.55) g.gain.setTargetAtTime(1, l.start + l.talk + 0.05, 0.28); }); g.connect(out); return g; };
+  const air = fader(0.13), hum = fader(0.1), fx = fader(0.17); wet.connect(fx);
   const A = { ac, out, verb, gain, tl,
-    hiss(type, freq, q, pts) { const s = ac.createBufferSource(); s.buffer = noise; s.loop = true; const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; s.connect(f).connect(gain(pts)); s.start(); },
-    tone(type, freq, pts, lp = 20000, to = out) { const o = ac.createOscillator(); o.type = type; o.frequency.value = freq; const f = ac.createBiquadFilter(); f.frequency.value = lp; o.connect(f).connect(gain(pts, to)); o.start(); return o; },
-    hit(t, freq, len, v, type = 'sine', drop = 1) { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * drop, t + len); const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g); g.connect(out); g.connect(verb); o.start(t); o.stop(t + len); },
+    hiss(type, freq, q, pts) { const s = ac.createBufferSource(); s.buffer = noise; s.loop = true; const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; s.connect(f).connect(gain(pts, air)); s.start(); },
+    tone(type, freq, pts, lp = 20000, to = hum) { const o = ac.createOscillator(); o.type = type; o.frequency.value = freq; const f = ac.createBiquadFilter(); f.frequency.value = lp; o.connect(f).connect(gain(pts, to)); o.start(); return o; },
+    hit(t, freq, len, v, type = 'sine', drop = 1) { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * drop, t + len); const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g); g.connect(fx); g.connect(verb); o.start(t); o.stop(t + len); },
     bell(t, v = 0.22) { A.hit(t, 1318, 1.5, v); A.hit(t, 2637, 0.7, v * 0.35); A.hit(t + 0.02, 1976, 1.0, v * 0.3); } };
-  ep.sound(A); voices.forEach((b, i) => { if (!b) return; const s = ac.createBufferSource(); s.buffer = b; const g = ac.createGain(); g.gain.value = 1.5; s.connect(g).connect(out); s.start(tl.lines[i].start); });
-  const buf = await ac.startRendering(); let peak = 0; for (const c of [0, 1]) for (const v of buf.getChannelData(c)) peak = Math.max(peak, Math.abs(v)); const k = 0.89 / (peak || 1); for (const c of [0, 1]) { const q = buf.getChannelData(c); for (let i = 0; i < q.length; i++) q[i] *= k; } return buf;
+  ep.sound(A); voices.forEach((b, i) => { if (!b) return; const s = ac.createBufferSource(); s.buffer = b; const g = ac.createGain(); g.gain.value = 1.6; s.connect(g).connect(out); s.start(tl.lines[i].start); });
+  const buf = await ac.startRendering(); let peak = 0; for (const c of [0, 1]) for (const v of buf.getChannelData(c)) peak = Math.max(peak, Math.abs(v)); const k = buf.levelled = 0.89 / (peak || 1); for (const c of [0, 1]) { const q = buf.getChannelData(c); for (let i = 0; i < q.length; i++) q[i] *= k; } return buf;
 }
 /** Encode to MP4 (H.264 + AAC) with Chrome's own encoders. */
 export async function exportMp4(ep, tl, audio, progress) {

@@ -5,7 +5,7 @@ const q=new URLSearchParams(location.search),id=q.get('ep'),c=document.querySele
 const report=(path,body)=>fetch(path,{method:'POST',body});
 try{
   const ep=(await import('/episodes/'+id+'.js')).default,dur={},voices=[],ac=new OfflineAudioContext(1,1,44100);
-  if(q.has('voice'))for(let i=0;i<ep.lines.length;i++){const r=await fetch(`/voice/${id}/${i}.wav`);if(r.ok){voices[i]=await ac.decodeAudioData(await r.arrayBuffer());dur[i]=voices[i].duration}}
+  if(q.has('voice'))for(let i=0;i<ep.lines.length;i++){const r=await fetch(`/voice/${id}/${i}.wav`);if(r.ok){voices[i]=await ac.decodeAudioData(await r.arrayBuffer());dur[i]=voices[i]}}
   const tl=E.timeline(ep,dur);window.S={E,ep,tl,show:f=>E.frame(g,ep,tl,f)};
   if(q.has('export')){say('sound');const a=await E.sound(ep,tl,voices),t0=performance.now();const b=await E.exportMp4(ep,tl,a,(f,n)=>{say(`frame ${f}/${n}`);if(f%150===0)report('/log',`frame ${f}/${n} ${Math.round((performance.now()-t0)/1000)}s`)});await report('/save/'+id+'.mp4',b);say('saved');await report('/log',`DONE ${(b.size/1e6).toFixed(1)}MB ${tl.length.toFixed(1)}s video in ${Math.round((performance.now()-t0)/1000)}s`)}
   else{say(tl.length.toFixed(1)+'s');S.show(+(q.get('f')||0))}
