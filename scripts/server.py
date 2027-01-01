@@ -239,11 +239,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(jobs_view())
         if path == "/api/agents":
             return self._json(agents_view())
-        if path == "/api/tiktok":
-            return self._json(tiktok_view())
-        m = re.fullmatch(r"/api/tiktok/video/([\w-]+)\.mp4", path)
+        if path in ("/api/tiktok", "/api/youtube"):
+            return self._json(studio_view(path[5:]))
+        m = re.fullmatch(r"/api/(tiktok|youtube)/video/([\w-]+)\.mp4", path)
         if m:
-            return self._video(TIKTOK / "out" / f"{m[1]}.mp4", "download" in self.path)
+            return self._video(STUDIOS[m[1]] / "out" / f"{m[2]}.mp4", "download" in self.path)
         if path == "/api/todos":
             return self._json(jobs.load_json(TODOS, {"items": []}))
         if path == "/api/ecosystem":
@@ -286,8 +286,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"task": start_voice(data["text"], data.get("session"))})
             if path == "/api/todos":
                 return self._json(todos_update(data))
-            if path == "/api/tiktok/update":
-                return self._json(tiktok_update(data))
+            if path in ("/api/tiktok/update", "/api/youtube/update"):
+                return self._json(studio_update(path.split("/")[2], data))
             if path == "/api/ecosystem/update":
                 return self._json(eco_update(data))
             if path == "/api/invest/decide":
@@ -393,24 +393,24 @@ def eco_view():
 
 
 TODOS = ROOT / "private" / "todos.json"
-TIKTOK = ROOT / "private" / "tiktok"
+STUDIOS = {k: ROOT / "private" / k for k in ("tiktok", "youtube")}
 
 
-def tiktok_view():
-    """Accounts and videos for the TikTok view; says which videos are finished files on this laptop."""
-    d = jobs.load_json(TIKTOK / "channels.json", {"channels": [], "videos": []})
+def studio_view(kind):
+    """Accounts and videos for the TikTok or YouTube view; says which videos are finished files on this laptop."""
+    d = jobs.load_json(STUDIOS[kind] / "channels.json", {"channels": [], "videos": []})
     for v in d["videos"]:
-        v["file"] = (TIKTOK / "out" / f"{v['id']}.mp4").exists() and v["status"] in ("ready", "posted")
+        v["file"] = (STUDIOS[kind] / "out" / f"{v['id']}.mp4").exists() and v["status"] in ("ready", "posted")
     return d
 
 
-def tiktok_update(data):
-    d = jobs.load_json(TIKTOK / "channels.json", {"channels": [], "videos": []})
-    for kind, rows in (("channel", d["channels"]), ("video", d["videos"])):
-        if kind in data:
-            row = next(r for r in rows if r["id"] == data[kind]["id"])
-            for k, v in data[kind].items():
-                if k in ("followers", "views30", "views"):
+def studio_update(kind, data):
+    d = jobs.load_json(STUDIOS[kind] / "channels.json", {"channels": [], "videos": []})
+    for part, rows in (("channel", d["channels"]), ("video", d["videos"])):
+        if part in data:
+            row = next(r for r in rows if r["id"] == data[part]["id"])
+            for k, v in data[part].items():
+                if k in ("followers", "views30", "views", "hours"):
                     row[k] = max(0, int(v))
                 elif k in ("handle", "url"):
                     if k == "handle" and row.get(k) != v:
@@ -419,8 +419,8 @@ def tiktok_update(data):
                     row[k] = str(v)[:200]
                 elif k == "status" and v in ("idea", "making", "ready", "posted"):
                     row[k] = v
-    jobs.save_json(TIKTOK / "channels.json", d)
-    return tiktok_view()
+    jobs.save_json(STUDIOS[kind] / "channels.json", d)
+    return studio_view(kind)
 
 
 def todos_update(data):

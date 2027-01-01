@@ -22,14 +22,14 @@ ECO = ROOT / "private" / "ecosystem.json"
 T212 = ROOT / "private" / "invest" / "t212-account.json"
 HEVY = ROOT / "private" / "gym" / "hevy.json"
 TODOS = ROOT / "private" / "todos.json"
-TIKTOK = ROOT / "private" / "tiktok" / "channels.json"
+STUDIOS = {k: ROOT / "private" / k / "channels.json" for k in ("tiktok", "youtube")}
 CLOUD = ROOT / "private" / "cloud"
 OUT, SITE = CLOUD / "out", CLOUD / "site"
 FIELDS = ("name", "scene", "color", "status", "mission", "goals", "plans", "notes", "wake", "updated")
 
 CSS = """
 /* ---------- private online copy ---------- */
-.cloud .nav:not([data-view="eco"]):not([data-view="dash"]):not([data-view="tiktok"]),.cloud .navsep,.cloud .voice,.cloud .bottom,.cloud .top,.cloud #onlineBanner{display:none!important}
+.cloud .nav:not([data-view="eco"]):not([data-view="dash"]):not([data-view="tiktok"]):not([data-view="youtube"]),.cloud .navsep,.cloud .voice,.cloud .bottom,.cloud .top,.cloud #onlineBanner{display:none!important}
 .cloud #dash .row:has(#watchRow),.cloud #dash .row:has(#skillsRow),.cloud #dash [data-goto="invest"],.cloud #dash .panel:has(#skillsMini),.cloud #dash .panel:has(.llms){display:none}
 .cloud .shell{grid-template-rows:minmax(0,1fr)}
 #cloudNote{margin-bottom:12px;padding:10px 14px;border:1px solid var(--amber);border-radius:8px;font-size:13.5px;background:var(--panel-solid)}
@@ -88,8 +88,9 @@ def export():
     t = load_json(T212, {})
     if t.get("latest"):
         files.append(_write("marc/t212", t))
-    if load_json(TIKTOK, {}).get("channels"):
-        files.append(_write("marc/tiktok", load_json(TIKTOK, {})))  # laptop is the source; the online page only shows it
+    for k, f in STUDIOS.items():
+        if load_json(f, {}).get("channels"):
+            files.append(_write("marc/" + k, load_json(f, {})))  # laptop is the source; the online page only shows it
     if load_json(TODOS, {}).get("items"):
         files.append(_write("marc/todos", load_json(TODOS, {})))
     return {"files": files}
@@ -137,9 +138,13 @@ def merge(path, marc):
     ver = lambda i: online.get(i, {}).get("version")
     if t.get("latest") and t != online.get("t212", {}).get("data"):
         files.append(_write("marc/t212", t, ver("t212")))
-    tk = load_json(TIKTOK, {})
-    if tk.get("channels") and tk != online.get("tiktok", {}).get("data"):
-        files.append(_write("marc/tiktok", tk, ver("tiktok")))
+    for k, f in STUDIOS.items():
+        d = load_json(f, {})
+        if d.get("channels") and d != online.get(k, {}).get("data"):
+            files.append(_write("marc/" + k, d, ver(k)))
+    meta = {"year": eco["year"], "order": [s["id"] for s in eco["sectors"]]}
+    if meta != online.get("meta", {}).get("data"):
+        files.append(_write("marc/meta", meta, ver("meta")))
     # checklist: item by item, newest edit wins
     here, there = load_json(TODOS, {"items": []})["items"], online.get("todos", {}).get("data", {}).get("items", [])
     best = {}

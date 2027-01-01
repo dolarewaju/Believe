@@ -16,12 +16,13 @@ const ISL = {
   hub: { ...polar(0, 0, 0), r: 14, kind: 'hub' },
   lobby: { ...polar(37, 10, 1), r: 12, kind: 'lobby' },
   pool: { ...polar(35, 56, -2), r: 10.5, kind: 'pool' },
-  jobs: { ...polar(33, 185, 3), r: 7.8, kind: 'room' },
-  savings: { ...polar(33, 231, -0.5), r: 7.8, kind: 'room' },
-  invest: { ...polar(33, 277, 2.5), r: 7.8, kind: 'room' },
-  gym: { ...polar(33, 322, -1.5), r: 7.8, kind: 'room' },
-  amazon: { ...polar(33, 140, 1), r: 7.8, kind: 'room' },
-  tiktok: { ...polar(33, 97, -1.5), r: 7.8, kind: 'room' },
+  jobs: { ...polar(33, 210, 3), r: 7.8, kind: 'room' },
+  savings: { ...polar(33, 248, -0.5), r: 7.8, kind: 'room' },
+  invest: { ...polar(33, 286, 2.5), r: 7.8, kind: 'room' },
+  gym: { ...polar(33, 324, -1.5), r: 7.8, kind: 'room' },
+  amazon: { ...polar(33, 172, 1), r: 7.8, kind: 'room' },
+  tiktok: { ...polar(33, 96, -1.5), r: 7.8, kind: 'room' },
+  youtube: { ...polar(33, 134, 0.5), r: 7.8, kind: 'room' },
 };
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PHONE = matchMedia('(max-width: 700px)').matches;
@@ -224,7 +225,7 @@ const I = {
     for (let k = 0; k < 10; k++) { const r = 120 + Math.random() * 320, a = Math.random() * Math.PI * 2; for (let j = 0; j < 4; j++) puff(r * Math.cos(a) + j * 30, 70 + Math.random() * 40, r * Math.sin(a) + (Math.random() - 0.5) * 30, 90 + Math.random() * 60, 0.35); }
     this.islands = {}; for (const [id, d] of Object.entries(ISL)) this.islands[id] = this.floatIsland(id, d);
     this.rooms = {};
-    for (const id of ['jobs', 'savings', 'invest', 'gym', 'amazon', 'tiktok']) {
+    for (const id of ['jobs', 'savings', 'invest', 'gym', 'amazon', 'tiktok', 'youtube']) {
       const isl = this.islands[id], g = new THREE.Group(); isl.add(g); g.rotation.y = Math.atan2(-ISL[id].x, -ISL[id].z);
       const floor = box(T, 0.24, T, MAT.oak()); floor.position.y = 0.12; g.add(floor); floor.userData.pick = { type: 'sector', id }; this.pickables.push(floor);
       const accent = box(T, 0.03, 0.12, this.glowMat(0xffffff, 0x9fd8ff, 0.6)); accent.position.set(0, 0.26, T / 2 - 0.06); g.add(accent);
@@ -396,10 +397,18 @@ const I = {
     if (sc === 'savings') { add(cyl(0.25, 0.25, 0.02, mat(0xd4b25a, { metalness: 1, roughness: 0.25 }), 24), 2.0, 1.17, 0.3); add(box(0.6, 1.2, 0.6, MAT.dark()), -3.4, 0.84, -3.4); }
     if (sc === 'amazon') { [[2.2, 0.6, 1.5], [3.1, 0.6, 0.5], [2.2, 1.5, 1.5], [2.7, 0.6, -0.9]].forEach(([x, y, z]) => add(box(0.85, 0.85, 0.85, mat(0xc19a6b, { roughness: 0.9 })), x, y, z)); const dr = new THREE.Group(); dr.add(box(0.5, 0.1, 0.5, MAT.dark())); for (const [a, b] of [[-0.32, -0.32], [0.32, -0.32], [-0.32, 0.32], [0.32, 0.32]]) dr.add(at(cyl(0.16, 0.16, 0.01, MAT.metal(), 16), a, 0.08, b)); dr.position.set(-2.4, 3.0, -1.6); P.add(dr); r.drone = dr; } else r.drone = null;
     if (sc === 'tiktok') { const tp = new THREE.Group(); tp.position.set(2, 0.24, -1); for (let k = 0; k < 3; k++) { const l = cyl(0.015, 0.015, 1.6, MAT.dark(), 6); l.position.y = 0.76; l.rotation.z = 0.22; const a = new THREE.Group(); a.rotation.y = k * 2.1; a.add(l); tp.add(a); } tp.add(at(box(0.09, 0.17, 0.01, MAT.black()), 0, 1.6, 0)); P.add(tp); add(mesh(new THREE.TorusGeometry(0.45, 0.04, 8, 40), this.glowMat(0xffffff, 0xfff4e0, away ? 0.05 : 1.2)), 3.2, 1.9, -1.4); add(cyl(0.015, 0.015, 1.9, MAT.dark(), 6), 3.2, 1.0, -1.4); }
+    if (sc === 'youtube') { // filming set turned towards the map's usual view: big screen with a play mark, two soft lights, camera on a tripod
+      const set = new THREE.Group(); set.position.set(2.9, 0.24, 1.2); set.rotation.y = -1.05; P.add(set);
+      set.add(at(box(3.6, 2.1, 0.08, MAT.black()), 0, 1.45, 0)); set.add(at(box(3.42, 1.92, 0.02, this.glowMat(0x16090b, 0xff3b30, away ? 0.12 : 0.3)), 0, 1.45, 0.06));
+      const tri = mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.03, 3), this.glowMat(0xffffff, 0xffffff, away ? 0.35 : 1)); tri.rotation.set(Math.PI / 2, Math.PI / 2, 0); set.add(at(tri, 0, 1.45, 0.09));
+      for (const x of [-2.3, 2.3]) { set.add(at(cyl(0.02, 0.02, 2.3, MAT.dark(), 6), x, 1.15, 0.2)); const s = box(0.8, 0.6, 0.12, this.glowMat(0xffffff, 0xfff1dc, away ? 0.08 : 0.9)); s.rotation.y = x < 0 ? 0.4 : -0.4; set.add(at(s, x, 2.4, 0.2)); }
+      const cam = new THREE.Group(); cam.position.set(-3.4, 0.24, 2.9); cam.rotation.y = -1.15; for (let k = 0; k < 3; k++) { const a = new THREE.Group(), l = cyl(0.02, 0.02, 1.5, MAT.dark(), 6); l.position.y = 0.72; l.rotation.z = 0.24; a.rotation.y = k * 2.1; a.add(l); cam.add(a); }
+      cam.add(at(box(0.34, 0.34, 0.62, MAT.black()), 0, 1.62, 0)); const lens = cyl(0.13, 0.15, 0.34, MAT.dark(), 20); lens.rotation.x = Math.PI / 2; cam.add(at(lens, 0, 1.62, -0.44)); P.add(cam);
+    }
     if (sc === 'gym') { add(box(2.6, 0.02, 1.6, MAT.black()), 0, 0.25, 0); add(box(0.6, 1.6, 2.2, MAT.dark()), -3.6, 1.04, -3); if (away) { const bar = new THREE.Group(); bar.add(cyl(0.02, 0.02, 2.0, MAT.metal(), 8)); for (const y of [-0.85, 0.85]) bar.add(at(cyl(0.22, 0.22, 0.07, MAT.black(), 24), 0, y, 0)); bar.rotation.z = Math.PI / 2; bar.position.set(0, 0.48, 0); P.add(bar); } }
     if (away) { const s2 = label('In the lounge', ''); s2.scale.multiplyScalar(0.5); s2.position.set(-1.5, 1.8, 0.8); P.add(s2); }
     if (sec.state === 'celebrating') add(cyl(0.16, 0.1, 0.36, mat(0xd4b25a, { metalness: 1, roughness: 0.2 }), 20), 2.4, 1.2, 0.3);
-    r.agentAt = away ? null : (sc === 'tiktok' || sc === 'amazon' ? [-1, 1] : sc === 'gym' ? [0, 0.2] : [0.4, -0.9]);
+    r.agentAt = away ? null : (sc === 'tiktok' || sc === 'youtube' || sc === 'amazon' ? [-1, 1] : sc === 'gym' ? [0, 0.2] : [0.4, -0.9]);
   },
 
   // ------------------------------------------------------------ agents
@@ -410,7 +419,7 @@ const I = {
     const want = new Map(), look = (o) => o.look || { shirt: o.shirt };
     for (const sec of st.sectors) {
       const r = this.rooms[sec.id]; if (!r) continue; this.roomProps(sec, r);
-      if (r.agentAt) { const pose = sec.state === 'celebrating' ? 'cheer' : sec.scene === 'gym' ? 'lift' : sec.scene === 'tiktok' ? 'wave' : sec.scene === 'amazon' ? 'clip' : 'type';
+      if (r.agentAt) { const pose = sec.state === 'celebrating' ? 'cheer' : sec.scene === 'gym' ? 'lift' : sec.scene === 'tiktok' || sec.scene === 'youtube' ? 'wave' : sec.scene === 'amazon' ? 'clip' : 'type';
         r.g.updateWorldMatrix(true, false); const pos = r.g.localToWorld(V(r.agentAt[0], 0.24, r.agentAt[1]));
         want.set(sec.id, { look: { shirt: sec.shirt }, pose, pos, face: r.g.rotation.y, kind: 'sector', id: sec.id }); }
     }
