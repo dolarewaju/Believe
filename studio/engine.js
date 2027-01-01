@@ -103,8 +103,10 @@ export async function sound(ep, tl, voices = []) {
     tone(type, freq, pts, lp = 20000, to = hum) { const o = ac.createOscillator(); o.type = type; o.frequency.value = freq; const f = ac.createBiquadFilter(); f.frequency.value = lp; o.connect(f).connect(gain(pts, to)); o.start(); return o; },
     hit(t, freq, len, v, type = 'sine', drop = 1) { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * drop, t + len); const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g); g.connect(fx); g.connect(verb); o.start(t); o.stop(t + len); },
     bell(t, v = 0.22) { A.hit(t, 1318, 1.5, v); A.hit(t, 2637, 0.7, v * 0.35); A.hit(t + 0.02, 1976, 1.0, v * 0.3); } };
-  ep.sound(A); play(keys, 0.8, 2600); play(low, 0.15, 900); voices.forEach((b, i) => { if (!b) return; const s = ac.createBufferSource(); s.buffer = b; const g = ac.createGain(); g.gain.value = 1.6; s.connect(g).connect(out); s.start(tl.lines[i].start); });
-  const buf = await ac.startRendering(); let peak = 0; for (const c of [0, 1]) for (const v of buf.getChannelData(c)) peak = Math.max(peak, Math.abs(v)); const k = buf.levelled = 0.89 / (peak || 1); for (const c of [0, 1]) { const q = buf.getChannelData(c); for (let i = 0; i < q.length; i++) q[i] *= k; } return buf;
+  ep.sound(A); play(keys, 0.8, 2600); play(low, 0.15, 900); voices.forEach((b, i) => { if (!b) return; const s = ac.createBufferSource(); s.buffer = b; const g = ac.createGain(); g.gain.value = ep.voiceGain ?? 1.6; s.connect(g).connect(ep.openVoice ? ac.destination : out); /* openVoice: skip the compressor, so loud and quiet moments survive */ s.start(tl.lines[i].start); });
+  const buf = await ac.startRendering(); let peak = 0;
+  if (ep.openVoice) for (const c of [0, 1]) { const q = buf.getChannelData(c); for (let i = 0; i < q.length; i++) { const x = Math.abs(q[i]); if (x > 0.7) q[i] = Math.sign(q[i]) * (0.7 + 0.3 * Math.tanh((x - 0.7) / 0.3)); } } // round off rare peaks instead of turning everything down
+  for (const c of [0, 1]) for (const v of buf.getChannelData(c)) peak = Math.max(peak, Math.abs(v)); const k = buf.levelled = 0.89 / (peak || 1); for (const c of [0, 1]) { const q = buf.getChannelData(c); for (let i = 0; i < q.length; i++) q[i] *= k; } return buf;
 }
 /** Encode to MP4 (H.264 + AAC) with Chrome's own encoders. */
 export async function exportMp4(ep, tl, audio, progress) {
