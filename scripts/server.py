@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jobs  # noqa: E402
 import invest  # noqa: E402
 import hevy  # noqa: E402
+import tiktok_stats  # noqa: E402
 
 ROOT = jobs.ROOT
 PORT = 8765
@@ -412,6 +413,9 @@ def tiktok_update(data):
                 if k in ("followers", "views30", "views"):
                     row[k] = max(0, int(v))
                 elif k in ("handle", "url"):
+                    if k == "handle" and row.get(k) != v:
+                        row.pop("tried", None)  # new name: look it up at the next check
+                        row.pop("checkError", None)
                     row[k] = str(v)[:200]
                 elif k == "status" and v in ("idea", "making", "ready", "posted"):
                     row[k] = v
@@ -562,4 +566,5 @@ def agents_view():
 
 if __name__ == "__main__":
     print(f"M.A.R.C running at http://127.0.0.1:{PORT}/MARC/  (close this window to stop)")
+    tiktok_stats.start()
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
