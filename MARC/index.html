@@ -407,13 +407,16 @@ body.v-listening .talk{border-color:var(--green);box-shadow:0 0 22px rgba(52,211
 #greetCount{margin-left:auto;font-size:13px;color:var(--amber)}#greetCount.clear{color:var(--green)}
 #greetToggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .2s}#greetToggle[aria-expanded=true] svg{transform:rotate(180deg)}
 #todoPanel{padding:2px 14px 14px;position:relative;z-index:1}
-#todoPanel h3{font:600 14px var(--ui);margin:10px 0 4px}#todoMissingWrap{margin-top:18px}
+#todoPanel h3{font:600 14px var(--ui);margin:16px 0 2px}#todoPanel h3:first-child{margin-top:4px}
+.h1,.l1{--l:#ff5d5d}.h2,.l2{--l:#ffb52e}.h3,.l3{--l:#35d07f}#todoPanel h3:not(.h0){color:var(--l)}#todoPanel .h0{color:var(--muted)}
+.light{width:40px;height:44px;flex:none;display:grid;place-items:center start}.light[class*=" l"]::before{content:"";width:16px;height:16px;border-radius:50%;background:var(--l);box-shadow:0 0 10px var(--l)}.light:hover::before{outline:2px solid #fff;outline-offset:2px}
+.tally{display:inline-flex;align-items:center;gap:6px;margin-left:14px;color:var(--text);font-weight:600;font-size:14px}.tally::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--l)}
 #todoPanel ul{list-style:none;margin:0;padding:0}#todoPanel li{display:flex;align-items:center;border-bottom:1px solid var(--line)}
 #todoPanel label{flex:1;min-width:0;display:flex;gap:12px;align-items:center;min-height:44px;padding:6px 0;cursor:pointer;font-size:14.5px;line-height:1.4}#todoPanel label span{min-width:0;overflow-wrap:anywhere}
 #todoPanel input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--green)}#todoPanel .done span{text-decoration:line-through;color:var(--muted)}
 .todoX{width:44px;height:44px;flex:none;color:var(--muted);font-size:20px}.todoX:hover{color:var(--red)}
 .todoGo{width:100%;min-height:44px;padding:8px 0;display:flex;gap:12px;align-items:center;justify-content:space-between;text-align:left;font-size:14.5px;line-height:1.4}.todoGo small{color:var(--cyan-soft);font-size:13px;flex:none;max-width:45%}
-#todoForm{display:flex;gap:8px;margin-top:12px}#todoNew{flex:1;min-width:0;min-height:44px;background:rgba(3,11,23,.7);border:1px solid var(--line-strong);border-radius:8px;color:var(--text);font:16px var(--ui);padding:8px 12px}
+#todoForm{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}#todoPri{min-height:44px;background:rgba(3,11,23,.7);border:1px solid var(--line-strong);border-radius:8px;color:var(--text);font:16px var(--ui);padding:0 10px}#todoNew{flex:1 1 220px;min-width:0;min-height:44px;background:rgba(3,11,23,.7);border:1px solid var(--line-strong);border-radius:8px;color:var(--text);font:16px var(--ui);padding:8px 12px}
 #prayBox{margin:auto;width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:30px 26px 24px;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:#0c1626;color:var(--text);text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.55)}
 #prayBox::backdrop{background:rgba(3,8,18,.78);backdrop-filter:blur(6px)}
 #prayBox h2{font:600 22px var(--ui);margin:0}#prayBox .prayDay{color:var(--muted);font-size:13.5px;margin:8px 0 18px}
@@ -515,11 +518,9 @@ body.v-listening .talk{border-color:var(--green);box-shadow:0 0 22px rgba(52,211
 <div class="panel" id="morningBar" style="display:none">
   <button id="greetToggle" aria-expanded="false" aria-controls="todoPanel"><b id="morningHi">GOOD MORNING</b><span id="greetCount">Loading…</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   <div id="todoPanel" hidden>
-    <h3>My checklist</h3>
-    <ul id="todoMine"></ul>
+    <div id="todoGroups"></div>
     <p class="mu" id="todoEmpty">Loading your checklist…</p>
-    <form id="todoForm"><input id="todoNew" maxlength="300" placeholder="Add something to do" aria-label="Add something to do" autocomplete="off"><button class="btn ok">Add</button></form>
-    <div id="todoMissingWrap" hidden><h3>Missing info</h3><ul id="todoMissing"></ul></div>
+    <form id="todoForm"><input id="todoNew" maxlength="300" placeholder="Add something to do" aria-label="Add something to do" autocomplete="off"><select id="todoPri" aria-label="Priority"><option value="1">High</option><option value="2" selected>Medium</option><option value="3">When I can</option></select><button class="btn ok">Add</button></form>
   </div>
 </div>
 <dialog id="prayBox" aria-labelledby="prayTitle"><h2 id="prayTitle">Take a moment to pray</h2><p class="prayDay">Verse of the day</p><blockquote id="prayText"></blockquote><p id="prayRef"></p>

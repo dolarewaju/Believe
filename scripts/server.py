@@ -361,7 +361,8 @@ def todos_update(data):
     have = {t["id"]: t for t in jobs.load_json(TODOS, {"items": []})["items"]}
     for t in data["items"]:
         item = {"id": str(t["id"])[:40], "text": str(t["text"])[:300], "done": bool(t.get("done")), "created": str(t["created"])[:30],
-                "updated": str(t["updated"])[:30], **({"deleted": True} if t.get("deleted") else {})}
+                "updated": str(t["updated"])[:30], **({"deleted": True} if t.get("deleted") else {}),
+                **({"pri": t["pri"]} if t.get("pri") in (1, 2, 3) else {}), **({"rank": True} if t.get("rank") else {})}
         if item["id"] not in have or item["updated"] >= have[item["id"]]["updated"]:
             have[item["id"]] = item
     out = {"items": sorted(have.values(), key=lambda t: t["created"])}

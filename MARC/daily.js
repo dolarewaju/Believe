@@ -5,35 +5,60 @@
   let mine = [], reviews = 0, loaded = false;
   const iso = () => new Date().toISOString();
 
+  // ---- priorities: 1 red, 2 amber, 3 green. Tap a light to change it; your choice is saved and wins over these rules
+  const LIGHTS = { 1: 'High priority', 2: 'Medium', 3: 'Get to it when you can' };
+  const key = (x) => { let h = 5381; for (const c of x) h = (h * 33 + c.codePointAt(0)) >>> 0; return 'rank-' + h.toString(36); };
+  const daysTo = (d) => (d ? (new Date(d + 'T00:00') - Date.now()) / 864e5 : Infinity);
+  function rate(s, g) { // [light, order within it]
+    const t = g.text.toLowerCase();
+    if (/emergency/.test(t)) return [1, 1];                                   // the safety net comes before everything else
+    if (s.scene === 'invest') return [daysTo(s.wake) <= 14 ? 1 : 2, 1];       // turns red two weeks before the sector wakes
+    if (s.scene === 'savings') return [2, 2];
+    if (/income|followers/.test(t)) return [3, 1];                            // results: they follow from doing the work first
+    return [2, s.scene === 'gym' ? 5 : 4];                                    // things you do each week
+  }
   // ---- what M.A.R.C is missing
   function missing() {
     if (!ECO || ECO.demo) return [];
-    const out = [];
-    for (const s of ECO.sectors) for (const g of s.goals) if (g.kind !== 'check' && !g.target) out.push({ text: 'Set a target: ' + g.text, where: s.name, go: () => openSector(s.id) });
-    if (reviews) out.push({ text: `Say yes or no to ${reviews} research card${reviews > 1 ? 's' : ''}`, where: 'Investments', go: () => document.querySelector('.nav[data-view="invest"]').click() });
+    const out = [], add = (id, text, where, [pri, order], go) => { const own = mine.find((t) => t.id === key(id)); out.push({ id: key(id), text, where, pri: (own && own.pri) || pri, order, go }); };
+    for (const s of ECO.sectors) for (const g of s.goals) if (g.kind !== 'check' && !g.target) add(s.id + '/' + g.text, 'Set a target: ' + g.text, s.name, rate(s, g), () => openSector(s.id));
+    const inv = ECO.sectors.find((s) => s.scene === 'invest');
+    if (reviews) add('reviews', `Say yes or no to ${reviews} research card${reviews > 1 ? 's' : ''}`, 'Investments', [daysTo(inv && inv.wake) <= 14 ? 1 : 2, 3], () => document.querySelector('.nav[data-view="invest"]').click());
     const n = new Date(), last = new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate();
-    if (n.getDate() >= last - 2) out.push({ text: 'Month-end check-in: update what you have saved', where: 'Savings & Budget', go: () => openSector('savings') });
+    if (n.getDate() >= last - 2) add('month-end', 'Month-end check-in: update what you have saved', 'Savings & Budget', [1, 0], () => openSector('savings'));
     return out;
   }
   function openSector(id) { document.querySelector('.nav[data-view="eco"]').click(); setTimeout(() => ecoOpen(id), 50); }
 
   // ---- drawing
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  function draw() {
-    const live = mine.filter((t) => !t.deleted), todo = live.filter((t) => !t.done), done = live.filter((t) => t.done), miss = missing(), n = todo.length + miss.length;
-    $('greetCount').textContent = n ? `${n} to do` : 'All done';
-    $('greetCount').classList.toggle('clear', !n);
-    const list = $('todoMine'); list.textContent = '';
-    for (const t of [...todo, ...done]) {
-      const li = el('li', t.done ? 'done' : ''), lab = el('label'), box = el('input'); box.type = 'checkbox'; box.checked = !!t.done; box.id = 'todo-' + t.id;
-      box.onchange = () => change([{ ...t, done: box.checked }]);
-      lab.append(box, el('span', '', t.text));
-      const x = el('button', 'todoX', '×'); x.setAttribute('aria-label', 'Remove: ' + t.text); x.onclick = () => change([{ ...t, deleted: true }]);
-      li.append(lab, x); list.append(li);
+  function light(pri, name, set) {
+    const b = el('button', 'light l' + pri); b.type = 'button'; b.title = `${LIGHTS[pri]}. Tap to change`; b.setAttribute('aria-label', `${name}: ${LIGHTS[pri]}. Change priority`);
+    b.onclick = () => set(pri % 3 + 1); return b;
+  }
+  function row(t) {
+    const li = el('li', t.done ? 'done' : '');
+    if (t.go) {
+      const b = el('button', 'todoGo'); b.append(el('span', '', t.text), el('small', '', t.where + ' ›')); b.onclick = t.go;
+      li.append(light(t.pri, t.text, (pri) => change([{ id: t.id, text: t.text, rank: true, pri, done: false, created: iso() }])), b); return li;
     }
-    $('todoEmpty').hidden = live.length > 0; $('todoEmpty').textContent = loaded ? 'Nothing on your list. Add something below.' : 'Your checklist could not load. Reopen M.A.R.C to try again.';
-    const m = $('todoMissing'); m.textContent = ''; $('todoMissingWrap').hidden = !miss.length;
-    for (const i of miss) { const li = el('li'), b = el('button', 'todoGo'); b.append(el('span', '', i.text), el('small', '', i.where + ' ›')); b.onclick = i.go; li.append(b); m.append(li); }
+    const lab = el('label'), box = el('input'), x = el('button', 'todoX', '×'); box.type = 'checkbox'; box.checked = !!t.done; box.id = 'todo-' + t.id;
+    box.onchange = () => change([{ ...t, done: box.checked }]); lab.append(box, el('span', '', t.text));
+    x.setAttribute('aria-label', 'Remove: ' + t.text); x.onclick = () => change([{ ...t, deleted: true }]);
+    li.append(t.done ? el('span', 'light') : light(t.pri, t.text, (pri) => change([{ ...t, pri }])), lab, x); return li;
+  }
+  function draw() {
+    const live = mine.filter((t) => !t.deleted && !t.rank).map((t) => ({ ...t, pri: t.pri || 2 })), done = live.filter((t) => t.done);
+    const todo = [...live.filter((t) => !t.done), ...missing().sort((a, b) => a.order - b.order)];
+    const c = $('greetCount'); c.textContent = ''; c.classList.toggle('clear', !todo.length);
+    if (!loaded) c.textContent = 'Loading…'; else if (!todo.length) c.textContent = 'All done';
+    else for (const p of [1, 2, 3]) { const n = todo.filter((t) => t.pri === p).length, s = el('span', 'tally l' + p, n); s.title = `${n} ${LIGHTS[p].toLowerCase()}`; c.append(s); }
+    c.setAttribute('aria-label', `${todo.length} to do, ${todo.filter((t) => t.pri === 1).length} high priority`);
+    const wrap = $('todoGroups'); wrap.textContent = '';
+    for (const [name, p, items] of [...[1, 2, 3].map((p) => [LIGHTS[p], p, todo.filter((t) => t.pri === p)]), ['Done', 0, done]]) {
+      if (!items.length) continue; const ul = el('ul'); ul.append(...items.map(row)); wrap.append(el('h3', 'h' + p, name), ul);
+    }
+    $('todoEmpty').hidden = todo.length + done.length > 0; $('todoEmpty').textContent = loaded ? 'Nothing to do. Add something below.' : 'Your checklist could not load. Reopen M.A.R.C to try again.';
     if (window.ecoFit) setTimeout(ecoFit, 0);
   }
   async function change(items) {
@@ -52,7 +77,7 @@
   }
   $('greetToggle').onclick = () => { const open = $('todoPanel').hidden; $('todoPanel').hidden = !open; $('greetToggle').setAttribute('aria-expanded', open); if (window.ecoFit) setTimeout(ecoFit, 0); };
   $('todoForm').onsubmit = async (e) => { e.preventDefault(); const f = $('todoNew'), text = f.value.trim(); if (!text) return; f.value = '';
-    const now = iso(), id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); if (!await change([{ id, text: text.slice(0, 300), done: false, created: now }]) && !f.value) f.value = text; };
+    const now = iso(), id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); if (!await change([{ id, text: text.slice(0, 300), done: false, pri: +$('todoPri').value || 2, created: now }]) && !f.value) f.value = text; };
   const render = ecoRender; window.ecoRender = function () { render.apply(this, arguments); if (loaded) draw(); }; // targets filled in elsewhere drop off the list
 
   // ---- prayer popup: every time M.A.R.C is opened, or reopened after ten minutes away
