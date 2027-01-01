@@ -10,7 +10,7 @@ import subprocess
 import sys
 import threading
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, unquote, parse_qs
@@ -361,6 +361,7 @@ def eco_update(data):
     for field in ("goals", "plans", "notes", "mission", "wake"):
         if field in data:
             s[field] = data[field]
+    s["updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")  # newest edit wins in scripts/cloud.py
     jobs.save_json(ECO, eco)
     jobs.log_activity("ecosystem", f"Updated {s['name']}")
     return {"ok": True}

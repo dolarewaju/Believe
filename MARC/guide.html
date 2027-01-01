@@ -47,7 +47,15 @@ code,kbd{background:rgba(34,211,238,.1);border:1px solid var(--line);border-radi
 <li>Bookmark the page (<kbd>Ctrl</kbd>+<kbd>D</kbd>): <code>http://127.0.0.1:8765/MARC/</code></li>
 <li>After restarting your laptop, double-click the icon once to start M.A.R.C again.</li>
 </ol>
-<h3>On your phone</h3>
+<h3>On your phone, even when the laptop is off</h3>
+<p>Malonians and the Command Centre also live as a private page on your Claude account. Open your M.A.R.C artifact link (also listed under Artifacts on claude.ai) while signed in to Claude, and add it to your home screen from Safari's Share menu if you like. Only you can open it.</p>
+<ul>
+<li><b>Works without the laptop:</b> the 3D city, goals, plans and notes (view and edit), and Hevy, which it reads directly when you open it. The first time, Claude asks you to allow Hevy.</li>
+<li><b>Last copied figures only:</b> Trading 212. The page shows when they were taken.</li>
+<li><b>Laptop only:</b> voice, Job Hunter, Tracker, CVs and research cards.</li>
+<li><b>Goals edited in two places:</b> when Claude syncs the laptop with the online page, the newest edit of each sector wins.</li>
+</ul>
+<h3>On your phone, full version (laptop on)</h3>
 <ol>
 <li>Install <b>Tailscale</b> on the laptop and the phone and sign in to both with the same account. It's a private network between your own devices: nothing is put on the public internet.</li>
 <li>Open M.A.R.C's phone address (it ends in <code>.ts.net/MARC/</code>; Claude set it up with <code>tailscale serve</code>) in the phone's browser.</li>
@@ -171,7 +179,7 @@ code,kbd{background:rgba(34,211,238,.1);border:1px solid var(--line);border-radi
 
 <section id="safe"><h2>7. Keeping your data safe</h2>
 <ul>
-<li>Everything personal lives in <code>private\</code>: your CV, profile, jobs, research, and keys. <b>Git ignores that folder, so it never goes to GitHub</b>, even though your repo is public.</li>
+<li>Everything personal lives in <code>private\</code>: your CV, profile, jobs, research, and keys. <b>Git ignores that folder, so it never goes to GitHub</b>, even though your repo is public. The one thing copied elsewhere is the private online Malonians page: goals, Hevy summaries and the last Trading 212 figures, stored on your own Claude account.</li>
 <li><code>private\keys.env</code> holds your Trading 212 key. Never paste keys into chat, email or GitHub. If a key leaks, delete it in Trading 212 (Settings → API) and create a new <b>read-only</b> one.</li>
 <li>M.A.R.C's server only answers your own laptop (127.0.0.1). Other websites can't read or change your data.</li>
 <li>Back up <code>private\</code> now and then: copy it to a USB stick or a private cloud folder (not GitHub).</li>
