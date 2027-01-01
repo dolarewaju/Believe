@@ -5,6 +5,14 @@
       "name": "marc",
       "url": "http://127.0.0.1:8765",
       "port": 8765
+    },
+    {
+      "name": "studio",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "studio/serve.py"
+      ],
+      "port": 8777
     }
   ]
 }

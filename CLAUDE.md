@@ -20,6 +20,7 @@ Personal dashboard for running and monitoring AI-assisted workflows. Opens in a 
 - Phone: installable web app (`MARC/manifest.webmanifest`, `MARC/sw.js`). Reached via `tailscale serve --bg 8765` (tailnet-only HTTPS proxy to 127.0.0.1). Never use Tailscale Funnel or bind the server to other interfaces.
 - Online copy (works with the laptop off): private claude.ai artifact, built by `scripts/cloud.py build` from `MARC/index.html` + `MARC/cloud-adapter.js`; republish after changing either or `island3d.js`. `cloud.py merge` syncs goals both ways (newest edit per sector wins). Owner approved (1 Jan 2027) storing goals, checklist, Hevy summaries and the Trading 212 snapshot there; never CVs, applications or keys.
 - Greeting checklist + prayer popup: `MARC/daily.js`, `MARC/verses.js` (WEBBE, public domain: never write verse text from memory). Own items in `private/todos.json` via `/api/todos`; online in `marc/todos`.
+- TikTok studio: `studio/` (preview config "studio", 127.0.0.1:8777; `?ep=NAME` previews, `&export` makes the MP4 in Chrome, `&voice` uses `private/tiktok/voice/NAME/0.wav…`). Episodes, plan and videos in `private/tiktok/`. Original stories and art only; the owner posts.
 - Jobs: `scripts/jobs.py` (import/score/tailor), skill `import-job-alerts`, scheduled weekdays 8am.
 - Investments: `scripts/invest.py` (cards, Trading 212 read-only check, `invest.py account` = read-only account snapshot, shown on the Island), skill `research-investments`, scheduled Mondays 9am.
 - User guide: `MARC/guide.html`. Keep it in sync when behaviour changes.
