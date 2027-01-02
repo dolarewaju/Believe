@@ -37,7 +37,7 @@ function studioView(K) {
   function card(c) {
     const vids = data.videos.filter((v) => v.channel === c.id), n = (s) => vids.filter((v) => v.status === s).length, d = el('article', 'panel tkCard' + (open === c.id ? ' open' : '')); d.style.setProperty('--c', c.color);
     const h = el('button', 'tkHead'); h.setAttribute('aria-expanded', open === c.id); const t = el('span'); t.append(el('b', '', c.niche), el('small', '', c.handle ? '@' + c.handle : K.noName)); h.append(t, el('em', 'st-' + c.state, STATE[c.state])); h.onclick = () => { open = open === c.id ? null : c.id; draw(); };
-    d.append(h, el('p', 'mu', c.about)); for (const g of K.goals) d.append(goal(c, g)); if (c.handle && (c.checkError || c.checked)) d.append(el('p', 'mu', c.checkError ? `Last check failed: ${c.checkError}.` : `Followers checked ${new Date(c.checked + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · ${num(c.posts)} posts · ${num(c.likes)} likes`));
+    d.append(h, el('p', 'mu', c.about)); for (const g of K.goals) d.append(goal(c, g)); if (c.handle && (c.checkError || c.checked)) d.append(el('p', 'mu', c.checkError ? `Last check failed: ${c.checkError}.` : `${K.fans[0].toUpperCase() + K.fans.slice(1)} checked ${new Date(c.checked + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · ${num(c.posts)} ${K.posts} · ${num(c.likes)} ${K.likes}`));
     const counts = el('div', 'tkCounts'); for (const s of ['making', 'ready', 'posted']) { const q = el('span'); q.append(el('b', '', n(s)), ' ' + LABEL[s].toLowerCase()); counts.append(q); } d.append(counts);
     if (open === c.id) {
       const ul = el('ul', 'tkVideos'), order = { ready: 0, making: 1, idea: 2, posted: 3 }; vids.sort((a, b) => order[a.status] - order[b.status]).forEach((v) => ul.append(video(v))); d.append(el('h3', '', 'Videos'), vids.length ? ul : el('p', 'mu', 'No videos yet.'), el('p', 'mu', 'Narrator: ' + c.voice));
@@ -51,18 +51,18 @@ function studioView(K) {
   function play(v) { const b = $('tkPlayer'); b.querySelector('video').src = `${API}/video/${v.id}.mp4`; b.querySelector('h2').textContent = v.title + (v.part ? ` · Part ${v.part}` : ''); b.showModal(); b.querySelector('video').play().catch(() => {}); }
   function draw() {
     root.textContent = ''; const head = el('div', 'panel tkTop'), ready = data.videos.filter((v) => v.status === 'ready').length, total = data.channels.reduce((s, c) => s + Number(c.followers || 0), 0), t = el('div'); t.append(el('h1', '', K.title), el('p', 'mu', `${data.channels.length} ${K.one}s · ${num(total)} ${K.fans} · ${ready} video${ready === 1 ? '' : 's'} ready to post`)); head.append(t);
-    const grid = el('div', 'tkGrid'); data.channels.forEach((c) => grid.append(card(c))); root.append(head, grid, el('p', 'mu', K.foot));
+    const grid = el('div', 'tkGrid'); data.channels.forEach((c) => grid.append(card(c))); root.append(head, grid, el('p', 'mu', K.foot)); if (data.needsKey) root.append(el('p', 'mu', 'The daily subscriber check is set up and waiting for your free YouTube key. Until then, type the numbers in.'));
     const nav = $(K.nav); if (nav) nav.textContent = ready;
   }
   async function load() { try { data = await api(API); draw(); } catch (e) { root.textContent = ''; root.append(el('div', 'panel', `Your ${K.name} ${K.one}s show here when M.A.R.C is open on your laptop.`)); } }
   if (!$('tkPlayer')) { const box = el('dialog'); box.id = 'tkPlayer'; const vid = el('video'), x = el('button', 'btn', 'Close'); vid.controls = true; vid.playsInline = true; box.append(el('h2'), vid, x); document.body.append(box); x.onclick = () => box.close(); box.addEventListener('close', () => { vid.pause(); vid.removeAttribute('src'); vid.load(); }); }
   document.querySelector(`.nav[data-view="${K.id}"]`).addEventListener('click', load); load();
 }
-studioView({ id: 'tiktok', name: 'TikTok', title: 'TikTok studio', one: 'account', fans: 'followers', nav: 'tkReady', handle: 'Username', noName: 'Account name not chosen yet',
+studioView({ id: 'tiktok', name: 'TikTok', title: 'TikTok studio', one: 'account', fans: 'followers', nav: 'tkReady', posts: 'posts', likes: 'likes', handle: 'Username', noName: 'Account name not chosen yet',
   pattern: '[A-Za-z0-9_.@]{2,25}', hint: 'Your username, not your display name: letters, numbers, dots and underscores only',
   goals: [['followers', 'Followers', 10000], ['views30', 'Views, last 30 days', 100000]],
   foot: 'TikTok Creator Rewards asks for 10,000 followers and 100,000 views in 30 days. Whether one person can be paid on several accounts is not confirmed.' });
-studioView({ id: 'youtube', name: 'YouTube', title: 'YouTube studio', one: 'channel', fans: 'subscribers', nav: 'ytReady', handle: 'Channel handle', noName: 'Channel name not chosen yet',
+studioView({ id: 'youtube', name: 'YouTube', title: 'YouTube studio', one: 'channel', fans: 'subscribers', nav: 'ytReady', posts: 'videos', likes: 'views in total', handle: 'Channel handle', noName: 'Channel name not chosen yet',
   pattern: '[A-Za-z0-9_.@·\\-]{3,31}', hint: 'Your channel handle, the part after the @',
   goals: [['followers', 'Subscribers', 1000], ['hours', 'Watch hours, last 12 months', 8000], ['views30', 'Shorts views, last 90 days', 20000000]],
   foot: 'To earn from ads, YouTube asks for 1,000 subscribers plus either the watch hours or the Shorts views, not both. These are the targets from 1 February 2027.' });

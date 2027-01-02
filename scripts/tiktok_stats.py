@@ -30,29 +30,30 @@ def fetch(handle):
         return parse(r.read(5_000_000).decode("utf-8", "replace"))
 
 
-def check(force=False, get=fetch):
-    """Check each account at most once a day. Returns what happened per account."""
+def check(force=False, get=fetch, file=None, valid=HANDLE, site="TikTok"):
+    """Check each account at most once a day. Returns what happened per account. Also used by youtube_stats.py."""
+    file = file or FILE
     today, out = dt.date.today().isoformat(), {}
-    for c in jobs.load_json(FILE, {"channels": []})["channels"]:
+    for c in jobs.load_json(file, {"channels": []})["channels"]:
         h = c.get("handle") or ""
         if not h or (c.get("tried") == today and not force):
             continue
         try:
-            s = get(h) if HANDLE.fullmatch(h) else None
+            s = get(h) if valid.fullmatch(h) else None
             new = {"tried": today, "checkError": ""} if s else {"tried": today, "checkError": "No account found with that username"}
         except Exception as e:
-            s, new = None, {"tried": today, "checkError": f"TikTok did not answer ({type(e).__name__})"}
+            s, new = None, {"tried": today, "checkError": f"{site} did not answer ({type(e).__name__})"}
         if s:
             new.update(followers=s["followerCount"], likes=s.get("heartCount", 0), posts=s.get("videoCount", 0), checked=today)
-        d = jobs.load_json(FILE, {"channels": []})  # read again: the page may have saved something meanwhile
+        d = jobs.load_json(file, {"channels": []})  # read again: the page may have saved something meanwhile
         row = next((x for x in d["channels"] if x["id"] == c["id"]), None)
         if row and row.get("handle") == h:
             row.update(new)
             if s:
                 row["history"] = ([x for x in row.get("history", []) if x[0] != today] + [[today, s["followerCount"]]])[-400:]
-            jobs.save_json(FILE, d)
+            jobs.save_json(file, d)
         out[c["id"]] = new
-        time.sleep(0 if get is not fetch else 3)
+        time.sleep(3 if get is fetch else 0)
     return out
 
 

@@ -21,6 +21,7 @@ import jobs  # noqa: E402
 import invest  # noqa: E402
 import hevy  # noqa: E402
 import tiktok_stats  # noqa: E402
+import youtube_stats  # noqa: E402
 
 ROOT = jobs.ROOT
 PORT = 8765
@@ -422,6 +423,8 @@ def studio_view(kind):
     d = jobs.load_json(STUDIOS[kind] / "channels.json", {"channels": [], "videos": []})
     for v in d["videos"]:
         v["file"] = studio_file(kind, v["id"]).exists() and v["status"] in ("ready", "posted")
+    if kind == "youtube" and not youtube_stats.key():
+        d["needsKey"] = True  # the daily subscriber check is waiting for its free key
     return d
 
 
@@ -588,4 +591,5 @@ def agents_view():
 if __name__ == "__main__":
     print(f"M.A.R.C running at http://127.0.0.1:{PORT}/MARC/  (close this window to stop)")
     tiktok_stats.start()
+    youtube_stats.start()
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
