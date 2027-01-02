@@ -226,7 +226,7 @@ const I = {
     this.islands = {}; for (const [id, d] of Object.entries(ISL)) this.islands[id] = this.floatIsland(id, d);
     this.rooms = {};
     for (const id of ['jobs', 'savings', 'invest', 'gym', 'amazon', 'tiktok', 'youtube']) {
-      const isl = this.islands[id], g = new THREE.Group(); isl.add(g); g.rotation.y = Math.atan2(-ISL[id].x, -ISL[id].z);
+      const isl = this.islands[id], g = new THREE.Group(); isl.add(g); g.rotation.y = Math.atan2(-ISL[id].x, -ISL[id].z); if (id === 'tiktok') g.rotation.y -= Math.PI / 2; // a quarter turn, so the roof doesn't hide the team from the usual view
       const floor = box(T, 0.24, T, MAT.oak()); floor.position.y = 0.12; g.add(floor); floor.userData.pick = { type: 'sector', id }; this.pickables.push(floor);
       const accent = box(T, 0.03, 0.12, this.glowMat(0xffffff, 0x9fd8ff, 0.6)); accent.position.set(0, 0.26, T / 2 - 0.06); g.add(accent);
       for (const [x, z, w, d] of [[0, -T / 2, T, 0.06], [-T / 2, 0, 0.06, T]]) { const gl = mesh(new THREE.BoxGeometry(w, 3, d), MAT.glass(), false); gl.position.set(x, 1.74, z); g.add(gl); }
@@ -315,8 +315,9 @@ const I = {
     const gl = mesh(new THREE.BoxGeometry(0.06, 3, 17), MAT.glass(), false); gl.position.set(-5, 1.7, 0); g.add(gl);
     g.add(at(box(10.4, 0.16, 8, MAT.white()), 0, 3.5, -5.7));
     const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d');
-    x.fillStyle = '#0d1117'; x.fillRect(0, 0, 1024, 512); x.fillStyle = 'rgba(159,216,255,.9)'; x.font = '500 54px Inter, system-ui'; x.textAlign = 'center'; x.letterSpacing = '10px'; x.fillText('DEPLOYMENT BAY', 512, 200); x.fillStyle = '#fff'; x.font = '300 120px Inter, system-ui'; x.letterSpacing = '4px'; x.fillText('14 reserves', 512, 340);
+    x.fillStyle = '#0d1117'; x.fillRect(0, 0, 1024, 512); x.fillStyle = 'rgba(159,216,255,.9)'; x.font = '500 54px Inter, system-ui'; x.textAlign = 'center'; x.letterSpacing = '10px'; x.fillText('DEPLOYMENT BAY', 512, 200);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    this.bayCount = (n) => { if (this.bayN === n) return; this.bayN = n; x.fillStyle = '#0d1117'; x.fillRect(0, 225, 1024, 200); x.fillStyle = '#fff'; x.font = '300 120px Inter, system-ui'; x.letterSpacing = '4px'; x.fillText(`${n} reserves`, 512, 340); tex.needsUpdate = true; }; this.bayCount(14);
     const brd = mesh(new THREE.PlaneGeometry(4.2, 2.1), new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.5, roughness: 0.3 }), false); brd.position.set(0, 2.1, -9.36); g.add(brd);
     this.seats = [];
     for (const x2 of [-2.2, 1.6]) for (let k = 0; k < 5; k++) { const z = -7 + k * 3.1; const ch = new THREE.Group(); ch.position.set(x2, 0.2, z); g.add(ch);
@@ -390,13 +391,13 @@ const I = {
       const z = zzz(); z.position.set(1.7, 1.5, -2.6); P.add(z); r.zzz = z;
       add(box(0.5, 0.5, 0.5, MAT.oak()), -0.4, 0.49, -2.9); add(cyl(0.12, 0.16, 0.3, this.glowMat(0xffffff, 0xffd59a, 0.8), 16), -0.4, 0.9, -2.9);
       if (sec.scene === 'jobs') add(box(0.6, 0.42, 0.16, MAT.leather()), -2.6, 0.45, 1.6);
-      r.agentAt = null; return;
+      r.agentAt = null; r.crewAt = []; return;
     }
     r.zzz = null; const sc = sec.scene;
     if (sc === 'savings' || sc === 'invest' || sc === 'jobs') { add(desk(), 0.4, 0.24, 0.2); add(chair(), 0.4, 0.24, -0.9); if (sc === 'invest') add(box(1.3, 0.75, 0.03, this.glowMat(0x0b0f16, 0x7fe0b0, 0.6)), 0.4, 1.95, -0.1); }
     if (sc === 'savings') { add(cyl(0.25, 0.25, 0.02, mat(0xd4b25a, { metalness: 1, roughness: 0.25 }), 24), 2.0, 1.17, 0.3); add(box(0.6, 1.2, 0.6, MAT.dark()), -3.4, 0.84, -3.4); }
     if (sc === 'amazon') { [[2.2, 0.6, 1.5], [3.1, 0.6, 0.5], [2.2, 1.5, 1.5], [2.7, 0.6, -0.9]].forEach(([x, y, z]) => add(box(0.85, 0.85, 0.85, mat(0xc19a6b, { roughness: 0.9 })), x, y, z)); const dr = new THREE.Group(); dr.add(box(0.5, 0.1, 0.5, MAT.dark())); for (const [a, b] of [[-0.32, -0.32], [0.32, -0.32], [-0.32, 0.32], [0.32, 0.32]]) dr.add(at(cyl(0.16, 0.16, 0.01, MAT.metal(), 16), a, 0.08, b)); dr.position.set(-2.4, 3.0, -1.6); P.add(dr); r.drone = dr; } else r.drone = null;
-    if (sc === 'tiktok') { const tp = new THREE.Group(); tp.position.set(2, 0.24, -1); for (let k = 0; k < 3; k++) { const l = cyl(0.015, 0.015, 1.6, MAT.dark(), 6); l.position.y = 0.76; l.rotation.z = 0.22; const a = new THREE.Group(); a.rotation.y = k * 2.1; a.add(l); tp.add(a); } tp.add(at(box(0.09, 0.17, 0.01, MAT.black()), 0, 1.6, 0)); P.add(tp); add(mesh(new THREE.TorusGeometry(0.45, 0.04, 8, 40), this.glowMat(0xffffff, 0xfff4e0, away ? 0.05 : 1.2)), 3.2, 1.9, -1.4); add(cyl(0.015, 0.015, 1.9, MAT.dark(), 6), 3.2, 1.0, -1.4); }
+    if (sc === 'tiktok') { const tp = new THREE.Group(); tp.position.set(away ? 2 : 1.7, 0.24, away ? -1 : 1.5); tp.rotation.y = away ? 0 : -Math.PI / 2; for (let k = 0; k < 3; k++) { const l = cyl(0.015, 0.015, 1.6, MAT.dark(), 6); l.position.y = 0.76; l.rotation.z = 0.22; const a = new THREE.Group(); a.rotation.y = k * 2.1; a.add(l); tp.add(a); } tp.add(at(box(0.09, 0.17, 0.01, MAT.black()), 0, 1.6, 0)); P.add(tp); const rl = add(mesh(new THREE.TorusGeometry(0.45, 0.04, 8, 40), this.glowMat(0xffffff, 0xfff4e0, away ? 0.05 : 1.2)), away ? 3.2 : 1.9, 1.9, away ? -1.4 : 0.3); if (!away) rl.rotation.y = -1.2; add(cyl(0.015, 0.015, 1.9, MAT.dark(), 6), away ? 3.2 : 1.9, 1.0, away ? -1.4 : 0.3); }
     if (sc === 'youtube') { // filming set turned towards the map's usual view: big screen with a play mark, two soft lights, camera on a tripod
       const set = new THREE.Group(); set.position.set(2.9, 0.24, 1.2); set.rotation.y = -1.05; P.add(set);
       set.add(at(box(3.6, 2.1, 0.08, MAT.black()), 0, 1.45, 0)); set.add(at(box(3.42, 1.92, 0.02, this.glowMat(0x16090b, 0xff3b30, away ? 0.12 : 0.3)), 0, 1.45, 0.06));
@@ -408,7 +409,15 @@ const I = {
     if (sc === 'gym') { add(box(2.6, 0.02, 1.6, MAT.black()), 0, 0.25, 0); add(box(0.6, 1.6, 2.2, MAT.dark()), -3.6, 1.04, -3); if (away) { const bar = new THREE.Group(); bar.add(cyl(0.02, 0.02, 2.0, MAT.metal(), 8)); for (const y of [-0.85, 0.85]) bar.add(at(cyl(0.22, 0.22, 0.07, MAT.black(), 24), 0, y, 0)); bar.rotation.z = Math.PI / 2; bar.position.set(0, 0.48, 0); P.add(bar); } }
     if (away) { const s2 = label('In the lounge', ''); s2.scale.multiplyScalar(0.5); s2.position.set(-1.5, 1.8, 0.8); P.add(s2); }
     if (sec.state === 'celebrating') add(cyl(0.16, 0.1, 0.36, mat(0xd4b25a, { metalness: 1, roughness: 0.2 }), 20), 2.4, 1.2, 0.3);
-    r.agentAt = away ? null : (sc === 'tiktok' || sc === 'youtube' || sc === 'amazon' ? [-1, 1] : sc === 'gym' ? [0, 0.2] : [0.4, -0.9]);
+    r.agentAt = away ? null : (sc === 'tiktok' ? [-1, 1.5] : sc === 'youtube' ? [1.5, 2] : sc === 'amazon' ? [-1, 1] : sc === 'gym' ? [0, 0.2] : [0.4, -0.9]);
+    r.faceBy = sc === 'tiktok' ? Math.PI / 2 : sc === 'youtube' ? -1.05 : 0;
+    // studio team, in the order editor (at a desk), camera, script writer (walks up and down). All in room coords.
+    const yt = sc === 'youtube', e = yt ? { x: -2.6, z: 0.9, ry: 0 } : { x: -3.3, z: 3.5, ry: Math.PI / 2 };
+    r.crewAt = away || !(yt || sc === 'tiktok') ? [] : [
+      { pose: 'type', x: e.x - Math.sin(e.ry) * 1.1, z: e.z - Math.cos(e.ry) * 1.1, face: e.ry },
+      yt ? { pose: 'film', x: -4.15, z: 3.22, face: 1.99 } : { pose: 'film', x: 2.5, z: 1.5, face: -Math.PI / 2 },
+      yt ? { pose: 'clip', x: -0.6, z: 4.2, to: [3.8, 4.2] } : { pose: 'clip', x: -0.6, z: 4.1, to: [3.8, 4.1] }];
+    if (r.crewAt.length) { const st = new THREE.Group(); st.position.set(e.x, 0.24, e.z); st.rotation.y = e.ry; st.add(desk()); st.add(at(chair(), 0, 0, -1.1)); P.add(st); }
   },
 
   // ------------------------------------------------------------ agents
@@ -419,11 +428,15 @@ const I = {
     const want = new Map(), look = (o) => o.look || { shirt: o.shirt };
     for (const sec of st.sectors) {
       const r = this.rooms[sec.id]; if (!r) continue; this.roomProps(sec, r);
-      if (r.agentAt) { const pose = sec.state === 'celebrating' ? 'cheer' : sec.scene === 'gym' ? 'lift' : sec.scene === 'tiktok' || sec.scene === 'youtube' ? 'wave' : sec.scene === 'amazon' ? 'clip' : 'type';
+      if (r.agentAt) { const pose = sec.state === 'celebrating' ? 'cheer' : sec.scene === 'gym' ? 'lift' : sec.scene === 'tiktok' || sec.scene === 'youtube' ? 'present' : sec.scene === 'amazon' ? 'clip' : 'type';
         r.g.updateWorldMatrix(true, false); const pos = r.g.localToWorld(V(r.agentAt[0], 0.24, r.agentAt[1]));
-        want.set(sec.id, { look: { shirt: sec.shirt }, pose, pos, face: r.g.rotation.y, kind: 'sector', id: sec.id }); }
+        want.set(sec.id, { look: { shirt: sec.shirt }, pose, pos, face: r.g.rotation.y + (r.faceBy || 0), kind: 'sector', id: sec.id }); }
     }
     for (const o of st.placed) { const spot = this.spot(o.act, o.i); if (spot) want.set(o.id, { look: look(o), pose: spot.pose, pos: spot.pos, face: spot.face, act: o.act, i: o.i, kind: o.reserve ? 'reserve' : 'sector', id: o.id, sectorId: o.reserve ? null : o.id }); }
+    for (const o of st.crew || []) { const r = this.rooms[o.sector], s = r && r.crewAt && r.crewAt[o.i]; if (!s) continue;
+      r.g.updateWorldMatrix(true, false); const w = (x, z) => r.g.localToWorld(V(x, 0.24, z));
+      want.set(o.id, { look: look(o), pose: s.pose, pos: w(s.x, s.z), to: s.to && w(s.to[0], s.to[1]), face: r.g.rotation.y + (s.face || 0), i: o.i, kind: 'crew', id: o.id, sectorId: o.sector }); }
+    if (st.bench != null) this.bayCount(st.bench);
     st.seated.forEach((o) => { const p = this.seats[o.i]; if (p) want.set(o.id, { look: look(o), pose: 'sit', pos: p.clone().add(V(0.05, 0, 0)), face: Math.PI / 2, kind: 'reserve', id: o.id }); });
     for (const [id, a] of this.agents) if (!want.has(id)) { this.scene.remove(a.g); this.agents.delete(id); }
     for (const [id, w] of want) {
@@ -431,11 +444,11 @@ const I = {
       if (!a) { a = { g: person(w.look), id }; this.scene.add(a.g); this.agents.set(id, a); a.g.position.copy(w.pos); }
       a.g.userData.pick = w.kind === 'reserve' ? { type: 'lobby' } : { type: 'sector', id: w.sectorId || id }; if (!this.pickables.includes(a.g)) this.pickables.push(a.g);
       const moved = a.target && a.target.distanceTo(w.pos) > 0.3;
-      a.pose = w.pose; a.face = w.face || 0; a.act = w.act; a.i = w.i; a.look = w.look; this.dress(a);
+      a.pose = w.pose; a.face = w.face || 0; a.act = w.act; a.i = w.i; a.look = w.look; a.to = w.to || null; this.dress(a);
       if (moved && !REDUCED) {
         const from = this.islandOf(a.g.position), to = this.islandOf(w.pos);
         if (from !== to) { if (a.ride) this.dropCar(a.ride.car); const p0 = this.padOf(from, to), p1 = this.padOf(to, from), car = this.takeCar(); this.passenger(car, w.look); car.position.copy(p0); a.g.visible = false; a.ride = { car, p0, p1, t: 0, dest: w.pos.clone() }; a.route = null; }
-        else { a.route = [a.g.position.clone(), w.pos.clone()]; a.routeT = 0; }
+        else { if (a.ride) { this.dropCar(a.ride.car); a.ride = null; a.g.visible = true; } /* called back before take-off */ a.route = [a.g.position.clone(), w.pos.clone()]; a.routeT = 0; }
       } else if (!moved) { if (!a.ride && !a.route) a.g.position.copy(w.pos); }
       else a.g.position.copy(w.pos);
       a.target = w.pos.clone();
@@ -479,7 +492,9 @@ const I = {
     switch (a.pose) {
       case 'type': p.armL.rotation.x = p.armR.rotation.x = -1.25 + s(12, 0.05); p.head.rotation.x = 0.12; p.legL.rotation.x = p.legR.rotation.x = -1.5; p.hips.position.y = -0.4; break;
       case 'wave': rest(); p.armR.rotation.z = 2.5 + s(5, 0.25); break;
-      case 'clip': rest(); p.armR.rotation.x = -1.1; p.head.rotation.x = 0.3; p.head.rotation.y = s(1.0, 0.15); break;
+      case 'present': p.armL.rotation.set(-0.9 + s(2.1, 0.35), 0, -0.35); p.armR.rotation.set(-1.1 + s(2.7, 0.45), 0, 0.35 + s(1.3, 0.2)); p.head.rotation.y = s(0.9, 0.18); p.body.rotation.y = s(0.7, 0.12); break;
+      case 'film': p.armL.rotation.x = p.armR.rotation.x = -1.45 + s(0.8, 0.04); p.armL.rotation.z = 0.2; p.armR.rotation.z = -0.2; p.head.rotation.x = 0.08; p.body.rotation.y = s(0.5, 0.06); break;
+      case 'clip': if (a.walking) { p.legL.rotation.x = s(6, 0.38); p.legR.rotation.x = -s(6, 0.38); } rest(); p.armR.rotation.x = -1.1; p.head.rotation.x = 0.3; p.head.rotation.y = s(1.0, 0.15); break;
       case 'lift': { const k = (Math.sin(t * 2.2) + 1) / 2; p.armL.rotation.z = -(2.4 + k * 0.6); p.armR.rotation.z = 2.4 + k * 0.6; if (a.acc) a.acc.position.y = 0.85 + k * 0.4; break; }
       case 'cheer': p.armL.rotation.z = -2.6; p.armR.rotation.z = 2.6; p.hips.position.y = Math.max(0, s(4, 0.22)); break;
       case 'paddle': rest(); p.armR.rotation.x = -0.9 + s(6.6, 0.5); p.body.rotation.x = 0.15; break;
@@ -541,7 +556,10 @@ const I = {
         R.car.position.copy(this.arc(R.p0, R.p1, ee, 11)).add(V(0, 0.45, 0)); R.car.lookAt(this.arc(R.p0, R.p1, Math.min(1, ee + 0.01), 11).add(V(0, 0.45, 0)));
         if (e >= 1) { this.dropCar(R.car); a.ride = null; a.g.visible = true; a.route = [R.p1.clone(), R.dest]; a.routeT = 0; } continue; }
       if (a.route) { a.routeT += dt / 2.2; const [p0, p1] = a.route, u = Math.min(1, a.routeT); a.g.position.lerpVectors(p0, p1, u); a.g.rotation.y = Math.atan2(p1.x - p0.x, p1.z - p0.z); if (u >= 1) { a.route = null; a.g.position.copy(p1); } }
-      else a.g.rotation.y = a.face || 0;
+      else if (a.to && !REDUCED) { // walk up and down, stopping at each end to check the script
+        a.paceT = (a.paceT || 0) + dt; const k = (a.paceT % 20) / 10, back = k >= 1, u = Math.min(1, (k % 1) / 0.6); a.walking = u < 1;
+        a.g.position.lerpVectors(back ? a.to : a.target, back ? a.target : a.to, u); const d = a.to.clone().sub(a.target).multiplyScalar(back ? -1 : 1); a.g.rotation.y = Math.atan2(d.x, d.z) + (u < 1 ? 0 : (k % 1 - 0.6) * 4); }
+      else { a.walking = false; a.g.rotation.y = a.face || 0; }
       if (!REDUCED) this.pose(a, t);
     }
     if (this.saying && this.saying.length) {

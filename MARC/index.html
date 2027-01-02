@@ -1215,9 +1215,9 @@ const ECO_DEMO={year:2027,demo:true,sectors:[
   {id:'savings',name:'Savings & Budget',scene:'savings',color:'#ffe5b4',state:'working',mission:'Yearly savings, emergency fund, holiday fund and the monthly budget.',goals:[{text:'Emergency fund',kind:'money',current:1200,target:3000},{text:'Holiday fund',kind:'money',current:300,target:1500},{text:'Set a monthly budget',kind:'check',done:true}],plans:['Review spending at month end'],notes:''},
   {id:'invest',name:'Investments',scene:'invest',color:'#cde4ff',state:'sleeping',wake:'2027-02-01',mission:'Waiting to be deployed. Research only: you make every decision.',goals:[{text:'Restart monthly investing',kind:'check',done:false}],plans:['Review research cards first'],notes:''},
   {id:'amazon',name:'Amazon',scene:'amazon',color:'#ffd6a5',state:'planning',mission:'Planning a side business: research, set up, launch.',goals:[{text:'Research the business model',kind:'check',done:true},{text:'First product listed',kind:'check',done:false}],plans:['Decide what to sell'],notes:''},
-  {id:'tiktok',name:'TikTok Studio',scene:'tiktok',color:'#ffc8dd',state:'planning',mission:'An AI video channel for a second income.',goals:[{text:'Videos posted',kind:'count',current:4,target:50}],plans:['Plan a weekly posting schedule'],notes:''},
+  {id:'tiktok',name:'TikTok Studio',scene:'tiktok',color:'#ffc8dd',state:'working',mission:'An AI video channel for a second income.',goals:[{text:'Videos posted',kind:'count',current:4,target:50}],plans:['Plan a weekly posting schedule'],notes:''},
   {id:'gym',name:'Gym',scene:'gym',color:'#d0f4de',state:'working',mission:'Training goals for the year.',goals:[{text:'Gym sessions',kind:'count',current:12,target:150}],plans:['Pick weekly gym days'],notes:''},
-  {id:'youtube',name:'YouTube Studio',scene:'youtube',color:'#ffb4a8',state:'planning',mission:'YouTube channels, one per niche.',goals:[{text:'Channels created',kind:'count',current:1,target:6}],plans:['Choose channel names'],notes:''}]};
+  {id:'youtube',name:'YouTube Studio',scene:'youtube',color:'#ffb4a8',state:'working',mission:'YouTube channels, one per niche.',goals:[{text:'Channels created',kind:'count',current:1,target:6}],plans:['Choose channel names'],notes:''}]};
 // Island grid: P(a,b) = iso tile centre. Rooms on rows b=0..1, lounge + pool on b=2, beach on b=3.
 const P=(a,b)=>[560+130*(a-b),118+65*(a+b)];
 const ROOM_GRID=[[0,0],[1,0],[2,0],[0,1],[0,2],[1,2],[0,3]];
@@ -1287,6 +1287,10 @@ function ecoRoomEmpty(s){
     case 'gym':return `<polygon points="-34,14 0,-3 34,14 0,31" fill="#577590" opacity=".55"/><rect x="-22" y="12" width="44" height="3.5" rx="1.5" fill="#495057"/><rect x="-26" y="7" width="6" height="13" rx="2" fill="#343a40"/><rect x="20" y="7" width="6" height="13" rx="2" fill="#343a40"/>`+tag;
     default:return desk(8,6)+laptop(10,2)+tag;}
 }
+const CREW_2D=[[-60,10],[72,22],[14,40]]; // editor, camera, script (tile coords)
+function crewArt(s){const by=(a,b)=>CREW_2D[a.i][1]-CREW_2D[b.i][1];
+  return crewOn(s).sort(by).map(c=>{const [x,y]=CREW_2D[c.i],arms=c.i===0?typing(c.sh):c.i===1?`<rect x="-17" y="-30" width="15" height="4.5" rx="2.2" fill="${c.sh}"/><rect x="7.5" y="-31" width="4.5" height="15" rx="2.2" fill="${c.sh}"/>`:clipboard(c.sh);
+    return `<g transform="translate(${x} ${y}) scale(.82)">${person(0,0,c.sh,arms,c.skin,c.hair)}${c.i===0?`<g transform="translate(18 4) scale(.62)">${desk(0,0)}${laptop(2,-4)}</g>`:''}</g>`;}).join('');}
 function ecoScene(s){
   const sh=SHIRT[s.scene]||'#2a9d8f',st=s.state;
   if(ecoAway(s))return ecoRoomEmpty(s);
@@ -1374,13 +1378,19 @@ const RES_LOOK=[['#6c757d','#f4a261','#264653'],['#3a86ff','#8d5524','#1b1b1b'],
   ['#06d6a0','#8d5524','#1b1b1b'],['#118ab2','#ffdbac','#e9c46a'],['#ef476f','#f4a261','#264653'],['#073b4c','#c68642','#3d2c1e'],['#ffbe0b','#8d5524','#1b1b1b'],
   ['#9d4edd','#e0ac69','#6f4518'],['#2b9348','#ffdbac','#264653'],['#e76f51','#c68642','#1b1b1b'],['#4361ee','#f4a261','#3d2c1e']];
 const RESERVES=RES_LOOK.map((l,i)=>({id:'r'+(i+1),name:'Reserve agent '+(i+1),reserve:true,state:'idle',sh:l[0],skin:l[1],hair:l[2]}));
+// reserves deployed to a studio while it is working: [reserve, job], in the order editor, camera, script
+const CREW={tiktok:[['r1','Editor'],['r4','Camera operator'],['r8','Script writer']],youtube:[['r3','Editor'],['r11','Camera operator'],['r13','Script writer']]};
+const CREW_SAY={'Editor':['Cutting the next one','Captions are in','Tightening the hook','Exporting…'],'Camera operator':['Rolling…','Hold that pose','One more take','Framing up'],'Script writer':['New hook idea','Reworking the ending','Next episode is drafted','Scene two needs work']};
+const crewOn=s=>s.state==='working'||s.state==='celebrating'?(CREW[s.scene]||[]).map(([id,job],i)=>({...RESERVES.find(r=>r.id===id),job,i,sector:s.id})):[];
+const crewAll=()=>ECO?ECO.sectors.slice(0,ECO_POS.length).flatMap(crewOn):[];
+const bench=()=>{const on=new Set(crewAll().map(c=>c.id));return RESERVES.filter(r=>!on.has(r.id));}; // still waiting for work
 const LOBBY_C=[885,345.5];
 const M=(u,v)=>[-120*u+55*v,60*u+27.5*v];           // lobby local coords (u: back -> front, v: across)
 const SEATS=[];for(const v of [-.42,.36])for(const u of [-.7,-.42,-.14,.14,.42])SEATS.push(M(u,v));
 const LOBBY_SAY=['Waiting for my sector…','Any jobs yet?','Ready when you are','Reading the onboarding docs','Is it my turn?'];
 function resSplit(){ // who is out in the lounge, who is walking, who is seated
-  const n=RESERVES.length,k=6+(ECO_ROT%3),st=(ECO_ROT*3)%n,rot=RESERVES.slice(st).concat(RESERVES.slice(0,st));
-  return {out:rot.slice(0,k),walk:rot.slice(k,k+3),seated:rot.slice(k+3)};}
+  const B=bench(),n=B.length,k=Math.round(n*.4)+(ECO_ROT%(n>10?3:2)),w=n>10?3:1,st=(ECO_ROT*3)%n,rot=B.slice(st).concat(B.slice(0,st));
+  return {out:rot.slice(0,k),walk:rot.slice(k,k+w),seated:rot.slice(k+w)};}
 function seated(x,y,r,i){const sk=r.skin,hr=r.hair,sh=r.sh,extra=i%3===0?`<rect x="-4" y="-20" width="8" height="10" rx="1.5" fill="#212529"/><rect x="-3" y="-19" width="6" height="7" rx="1" fill="#4cc9f0" class="pulse2"/>`:i%3===1?`<path d="M-8 -18l8 3 8-3v9l-8 3-8-3z" fill="#fefae0" stroke="#b08968" stroke-width=".8"/>`:'';
   return `<g transform="translate(${x} ${y})"><rect x="-6" y="-11" width="5" height="10" rx="2" fill="${INK}"/><rect x="1" y="-11" width="5" height="10" rx="2" fill="${INK}"/>
     <rect x="-8" y="-29" width="16" height="19" rx="6" fill="${sh}"/><rect x="-11" y="-27" width="4" height="12" rx="2" fill="${sh}"/><rect x="7" y="-27" width="4" height="12" rx="2" fill="${sh}"/>${extra}
@@ -1397,7 +1407,7 @@ function lobbyArt(sitting){
     <polygon points="${ptsS([cor[0],cor[1],[cor[1][0],cor[1][1]-6],[cor[0][0],cor[0][1]-6]])}" fill="#cfb88f"/>
     <polygon points="${ptsS([cor[0],cor[3],[cor[3][0],cor[3][1]-24],[cor[0][0],cor[0][1]-24]])}" fill="#bde0fe" opacity=".28"/>
     <text transform="translate(${(cor[0][0]+cor[1][0])/2-28} ${(cor[0][1]+cor[1][1])/2-26}) skewY(26.565)" text-anchor="middle" font-family="Orbitron,Inter,sans-serif" font-weight="700" font-size="10" letter-spacing="2" fill="#7b5ea7">LOBBY</text>
-    <g transform="translate(${(cor[0][0]+cor[1][0])/2+22} ${(cor[0][1]+cor[1][1])/2-20}) skewY(26.565)"><rect x="-26" y="-14" width="52" height="20" rx="2" fill="#1d3557"/><text y="-6" text-anchor="middle" font-family="Inter,system-ui" font-weight="700" font-size="5.5" fill="#a8dadc">AWAITING DEPLOYMENT</text><text y="2.5" text-anchor="middle" font-family="Inter,system-ui" font-weight="700" font-size="6.5" fill="#fff">${RESERVES.length} RESERVES</text></g>
+    <g transform="translate(${(cor[0][0]+cor[1][0])/2+22} ${(cor[0][1]+cor[1][1])/2-20}) skewY(26.565)"><rect x="-26" y="-14" width="52" height="20" rx="2" fill="#1d3557"/><text y="-6" text-anchor="middle" font-family="Inter,system-ui" font-weight="700" font-size="5.5" fill="#a8dadc">AWAITING DEPLOYMENT</text><text y="2.5" text-anchor="middle" font-family="Inter,system-ui" font-weight="700" font-size="6.5" fill="#fff">${bench().length} RESERVES</text></g>
     <text class="face" transform="translate(${(cor[2][0]+cor[1][0])/2} ${(cor[2][1]+cor[1][1])/2+10}) skewY(-26.565)">Lobby</text>`;
   // reception desk + plant at the front
   {const d=M(.8,-.15);g+=isoBox(d,[-12,6],[8,4],12,'#f8f9fa','#adb5bd','#ced4da')+`<rect x="${d[0]-8}" y="${d[1]-20}" width="7" height="5" rx="1" fill="#212529"/>`;
@@ -1496,7 +1506,8 @@ function ecoRender(){
       <polygon class="top" points="0,-55 110,0 0,55 -110,0" fill="${col}"/>${wl}${wr}
       <text class="face" transform="translate(-55 41) skewY(26.565)">${esc(s.name)}</text>
       <text class="face st-t" transform="translate(55 41) skewY(-26.565)">${slabel(s.state)}${ecoAims(s).length?` · ${ecoAims(s).filter(ecoDone).length}/${ecoAims(s).length}`:''}</text>
-      ${bush(-82,-2)}${ecoScene(s)}</g>`;}
+      ${bush(-82,-2)}${ecoScene(s)}${crewArt(s)}</g>`;
+    crewOn(s).forEach(c=>{const q=CREW_2D[c.i];ECO_ANCHOR[c.id]=[x+q[0],y+q[1]+22];});}
   // off-duty agents: lounge games, pool, beach
   const placed=ecoAssign(S.filter(ecoAway).concat(RS.out)).sort((a,b)=>a.at[1]-b.at[1]);
   for(const o of placed){const pr=PERCH[ACTS[o.act].pose];ECO_ANCHOR[o.s.id]=[o.at[0]+pr[0],o.at[1]+pr[1]+86];ECO_ACT[o.s.id]=o.act;
@@ -1525,14 +1536,15 @@ function ecoRender(){
   const awake=S.filter(ecoAwake).length,off=S.filter(ecoAway).length,goals=S.flatMap(ecoAims),gd=goals.filter(ecoDone).length;
   document.getElementById('ecoYear').textContent=ECO.year;
   document.getElementById('ecoCount').textContent=awake;
-  document.getElementById('ecoSum').textContent=`${S.filter(s=>s.state==='working').length} working · ${off} off duty · ${S.length-awake} asleep · ${RESERVES.length} reserves (${RS.seated.length} in the lobby) · ${gd} of ${goals.length} goals done${ECO.demo?' · sample Malonians (your real goals stay on your laptop)':''}`;
+  document.getElementById('ecoSum').textContent=`${S.filter(s=>s.state==='working').length} working · ${off} off duty · ${S.length-awake} asleep · ${crewAll().length?crewAll().length+' deployed · ':''}${bench().length} reserves (${RS.seated.length} in the lobby) · ${gd} of ${goals.length} goals done${ECO.demo?' · sample Malonians (your real goals stay on your laptop)':''}`;
   document.getElementById('ecoChips').innerHTML=S.map(s=>`<button class="eco-chip" data-id="${esc(s.id)}"><i style="background:${esc(s.color)}"></i>${esc(s.name)} <span class="es-${s.state}" style="font-size:11px">${slabel(s.state)}</span></button>`).join('');
   document.querySelectorAll('#ecoChips .eco-chip').forEach(b=>b.addEventListener('click',()=>ecoOpen(b.dataset.id)));
   const look=s=>({shirt:s.sh||SHIRT[s.scene]||'#2a9d8f',skin:s.skin||SK,hair:s.hair||HAIR});
   window.ECO3D_STATE={year:ECO.year,
     sectors:S.map(s=>({id:s.id,name:s.name,color:s.color,state:s.state,label:slabel(s.state),scene:s.scene,wake:s.wake,done:ecoAims(s).filter(ecoDone).length,total:ecoAims(s).length,shirt:SHIRT[s.scene]||'#2a9d8f'})),
     placed:placed.map(o=>({id:o.s.id,reserve:!!o.s.reserve,act:o.act,i:o.i,look:look(o.s)})),
-    seated:RS.seated.map((r,i)=>({id:r.id,i,look:look(r)})),walk:RS.walk.map(r=>({id:r.id,look:look(r)}))};
+    seated:RS.seated.map((r,i)=>({id:r.id,i,look:look(r)})),walk:RS.walk.map(r=>({id:r.id,look:look(r)})),
+    crew:crewAll().map(c=>({id:c.id,i:c.i,sector:c.sector,look:look(c)})),bench:bench().length};
   if(window.Island3D&&Island3D.active)Island3D.sync(window.ECO3D_STATE);
   if(window.Island3D&&Island3D.active)document.getElementById('ecoHint').textContent=matchMedia('(max-width:700px)').matches?'Drag to spin · pinch to zoom · tap a sector':'Drag to spin · scroll to zoom · click a sector';
   dashRender();
@@ -1580,14 +1592,16 @@ function ecoSay(id,text,ms=2600){if(window.Island3D&&Island3D.active){Island3D.s
 function ecoTick(){
   if(!ECO||document.hidden||!document.getElementById('eco').classList.contains('on'))return;
   const S=ECO.sectors.slice(0,ECO_POS.length),m=document.getElementById('msgr');
-  const pool=S.concat(RESERVES).filter(s=>ECO_ANCHOR[s.id]&&(ECO_FOCUS==='__lobby'?ECO_ACT[s.id]==='lobby':ECO_FOCUS==='__lounge'?(ECO_ACT[s.id]&&ECO_ACT[s.id]!=='lobby'):ECO_FOCUS?s.id===ECO_FOCUS:true));
+  const pool=S.concat(RESERVES).filter(s=>ECO_ANCHOR[s.id]&&(ECO_FOCUS==='__lobby'?ECO_ACT[s.id]==='lobby':ECO_FOCUS==='__lounge'?(ECO_ACT[s.id]&&ECO_ACT[s.id]!=='lobby'):ECO_FOCUS?s.id===ECO_FOCUS||crewAll().some(c=>c.id===s.id&&c.sector===ECO_FOCUS):true));
   if(!pool.length)return;
   const pick=pool[Math.floor(Math.random()*pool.length)],[x,y]=ECO_ANCHOR[pick.id];
   if(m&&!ECO_FOCUS&&pick.state!=="sleeping"&&!ECO_ACT[pick.id]&&!pick.reserve){const cur=(m.style.transform.match(/translate\(([-\d.]+)px/)||[])[1]||500;
     const tx=x-58,ty=y+30;document.getElementById('msgrIn').setAttribute('transform',tx<cur?'scale(-1 1)':'');
     m.style.transform=`translate(${tx}px,${ty}px)`;}
   setTimeout(()=>{let lines=pick.state==='sleeping'?(ECO_SLEEP[pick.scene]||ECO_SAY.jobs):(ECO_SAY[pick.scene]||['On it']);
-    if(ECO_ACT[pick.id]==='lobby')lines=LOBBY_SAY;
+    const cw=crewAll().find(c=>c.id===pick.id);
+    if(cw)lines=CREW_SAY[cw.job];
+    else if(ECO_ACT[pick.id]==='lobby')lines=LOBBY_SAY;
     else if(ECO_ACT[pick.id])lines=ACTS[ECO_ACT[pick.id]].say.concat(pick.state==='planning'?[`Thinking about ${pick.name}…`]:[]);
     ecoSay(pick.id,lines[Math.floor(Math.random()*lines.length)]);},ECO_FOCUS?0:2400);
 }
@@ -1610,7 +1624,7 @@ function ecoPanel(){
   const ro=!!ECO.demo,dis=ro?'disabled':'';
   const wake=s.wake?new Date(s.wake+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):'';
   p.innerHTML=`<div class="ph"><h2 class="nm">${esc(s.name)}</h2><span class="estate es-${s.state}">${slabel(s.state)}</span></div>
-    <p class="mission">${esc(s.mission||'')}</p>${ecoAway(s)&&ECO_ACT[s.id]?`<p class="mu">Off duty: ${{pingpong:'playing table tennis',pool:'playing pool',hoop:'shooting hoops',arcade:'on the arcade machines',swim:'swimming',float:'floating in the pool',beach:'relaxing on the beach',chill:'chilling by the pool with a drink'}[ECO_ACT[s.id]]} until you set it to working.</p>`:''}${wake&&s.state==='sleeping'?`<p class="mu">⏰ Wakes ${wake}</p>`:''}
+    <p class="mission">${esc(s.mission||'')}</p>${ecoAway(s)&&ECO_ACT[s.id]?`<p class="mu">Off duty: ${{pingpong:'playing table tennis',pool:'playing pool',hoop:'shooting hoops',arcade:'on the arcade machines',swim:'swimming',float:'floating in the pool',beach:'relaxing on the beach',chill:'chilling by the pool with a drink'}[ECO_ACT[s.id]]} until you set it to working.</p>`:''}${crewOn(s).length?`<p class="mu">Team on site: presenter, ${crewOn(s).map(c=>c.job.toLowerCase()).join(', ')}.</p>`:''}${wake&&s.state==='sleeping'?`<p class="mu">⏰ Wakes ${wake}</p>`:''}
     <h3>${ECO.year} goals</h3><div id="ecoGoals">${s.goals.length?s.goals.map((g,i)=>ecoGoalHtml(g,i,ro)).join(''):'<small class="mu">No goals for this sector right now.</small>'}</div>
     ${ro?'':`<div class="nums2" style="display:flex;gap:6px;margin-top:6px"><input id="ngText" placeholder="New goal" style="flex:1;background:rgba(3,11,23,.7);border:1px solid var(--line);border-radius:6px;color:var(--text);padding:6px 8px;font:13px var(--ui)"><select id="ngKind"><option value="check">Tick box</option><option value="money">£ amount</option><option value="count">Number</option></select><button class="btn sm" id="ngAdd">Add</button></div>`}
     ${s.id==='invest'&&!ro?'<h3>Trading 212 (read-only)</h3><div id="t212Box"><small class="mu">Loading…</small></div>':''}
@@ -1672,8 +1686,8 @@ function ecoOpen(id){const i=ECO.sectors.findIndex(s=>s.id===id);if(i<0||i>=ECO_
 function ecoOpenLobby(){ECO_FOCUS='__lobby';document.getElementById('ecoWrap').classList.add('focus');const p=document.getElementById('ecoPanel');p.style.display='';
   document.getElementById('ecoHint').textContent='';const m=document.getElementById('msgr');if(m)m.style.opacity='0';
   const RS=resSplit(),cnt=a=>a.length;
-  p.innerHTML=`<div class="ph"><h2 class="nm">The Lobby</h2><span class="estate es-idle">${RESERVES.length} reserves</span></div>
-    <p class="mission">Reserve agents waiting to be deployed. When you add a new sector, one of them moves into its room and starts work. Until then they wait here, wander over to the lounge, and come back to take a seat.</p>
+  p.innerHTML=`<div class="ph"><h2 class="nm">The Lobby</h2><span class="estate es-idle">${bench().length} reserves</span></div>
+    <p class="mission">Reserve agents waiting to be deployed. Three of them join TikTok and YouTube whenever those are set to working. When you add a new sector, one of them moves into its room and starts work. Until then they wait here, wander over to the lounge, and come back to take a seat.</p>
     <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="stat"><small>Seated</small><b>${cnt(RS.seated)}</b></div><div class="stat"><small>Out relaxing</small><b>${cnt(RS.out)}</b></div><div class="stat"><small>Walking</small><b>${cnt(RS.walk)}</b></div></div>
     <h3>Seats</h3><small class="mu">${SEATS.length} seats, ${SEATS.length-RS.seated.length} free right now.</small>
     <h3>New sector?</h3><small class="mu">Tell Claude about a new area of your year (for example "add a sector for my driving test") and a reserve gets the job, with its own room on the island.</small>
