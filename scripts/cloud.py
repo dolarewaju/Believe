@@ -138,6 +138,9 @@ def merge(path, marc):
     ver = lambda i: online.get(i, {}).get("version")
     if t.get("latest") and t != online.get("t212", {}).get("data"):
         files.append(_write("marc/t212", t, ver("t212")))
+    hv = load_json(HEVY, {})
+    if hv.get("fetched", "") > online.get("hevy", {}).get("data", {}).get("fetched", ""):
+        files.append(_write("marc/hevy", {"fetched": hv["fetched"], "workouts": hv["workouts"]}, ver("hevy")))
     for k, f in STUDIOS.items():
         d = load_json(f, {})
         if d.get("channels") and d != online.get(k, {}).get("data"):
@@ -153,6 +156,8 @@ def merge(path, marc):
             best[i["id"]] = i
     items = sorted(best.values(), key=lambda i: i["created"])
     if items != here:
+        if TODOS.exists():
+            shutil.copyfile(TODOS, CLOUD / "todos.before-sync.json")
         save_json(TODOS, {"items": items})
         pulled.append("checklist")
     if items != there:
